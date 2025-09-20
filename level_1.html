@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="assets/css/style.css" />
+    
+    <!-- Load constants and utilities first -->
+    <script src="js/constants.js"></script>
+    <script src="js/imageLoader.js"></script>
+    
+    <!-- Load game objects -->
+    <script src="js/Paddle.js"></script>
+    <script src="js/Ball.js"></script>
+    <script src="js/Brick.js"></script>
+    <script src="js/Boss.js"></script>
+    
+    <!-- Load game components -->
+    <script src="js/GameState.js"></script>
+    <script src="js/Menu.js"></script>
+    <script src="js/GameScreen.js"></script>
+    <script src="js/Game.js"></script>
+    
+    <!-- Load managers and handlers -->
+    <script src="js/InputHandler.js"></script>
+    <script src="js/LevelManager.js"></script>
+    <script src="js/StoryManager.js"></script>
+    <script src="js/UI.js"></script>
+    
+    <!-- Load main.js last -->
+    <script src="js/main.js"></script>
+  </head>
+  <body>
+    <div id="gameScreen">
+      <img src="assets/background.jpg" alt="Game Background" id="backgroundImage">
+      <!-- Game objects will be positioned absolutely within this container -->
+    </div>
+  </body>
+</html>
