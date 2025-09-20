@@ -7,6 +7,13 @@ const GAME_CONSTANTS = {
   SCREEN_BORDER_COLOR: "#16213e",
   SCREEN_BOX_SHADOW: "0 0 20px rgba(0, 0, 0, 0.5)",
 
+  // Performance settings
+  TARGET_FPS: 60,
+  MIN_ACCEPTABLE_FPS: 60,
+  FRAME_TIME: 1000 / 60, // Target 60 FPS
+  MAX_DELTA_TIME: 16.67, // Cap at ~60 FPS
+  FPS_LOG_INTERVAL: 60,  // Log FPS every second at 60fps
+
   // Paddle
   PADDLE_SPEEDS: {
     DEFAULT: 300,

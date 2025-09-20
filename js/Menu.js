@@ -4,7 +4,8 @@ class Menu {
     this.isVisible = false;
     this.callbacks = {
       resume: null,
-      restart: null
+      restart: null,
+      returnHome: null
     };
     
     this.createMenuElement();
@@ -48,6 +49,14 @@ class Menu {
     this.styleButton(restartButton);
     restartButton.addEventListener("click", () => this.restart());
 
+    // Add home button
+    this.homeButton = document.createElement("button");
+    this.homeButton.textContent = "Return to Home";
+    this.homeButton.className = "menu-button";
+    this.styleButton(this.homeButton);
+    this.homeButton.addEventListener("click", () => this.returnHome());
+    this.homeButton.style.display = "none"; // Hide by default
+    
     const instructions = document.createElement("div");
     instructions.innerHTML = `
       <div style="margin-top: 40px; font-size: 16px; text-align: center; line-height: 1.5;">
@@ -59,6 +68,7 @@ class Menu {
     this.element.appendChild(title);
     this.element.appendChild(this.resumeButton);
     this.element.appendChild(restartButton);
+    this.element.appendChild(this.homeButton);
     this.element.appendChild(instructions);
   }
 
@@ -84,21 +94,31 @@ class Menu {
   }
 
   show(type = 'pause') {
-    this.isVisible = true;
-    this.element.style.display = "flex";
-    
-    const title = this.element.querySelector("h2");
-    if (type === 'gameOver') {
-      title.textContent = "GAME OVER";
-      this.resumeButton.style.display = "none";
-    } else if (type === 'levelComplete') {
-      title.textContent = "LEVEL COMPLETE";
-      this.resumeButton.style.display = "none";
-    } else {
-      title.textContent = "PAUSED";
-      this.resumeButton.style.display = "block";
+        this.isVisible = true;
+        this.element.style.display = "flex";
+        
+        const title = this.element.querySelector("h2");
+        if (type === 'gameOver') {
+            title.textContent = "GAME OVER";
+            this.resumeButton.style.display = "none";
+            this.homeButton.style.display = "block";
+        } else if (type === 'levelComplete') {
+            title.textContent = "LEVEL COMPLETE";
+            this.resumeButton.style.display = "none";
+            this.homeButton.style.display = "none";
+        } else {
+            title.textContent = "PAUSED";
+            this.resumeButton.style.display = "block";
+            this.homeButton.style.display = "none";
+        }
     }
-  }
+
+  returnHome() {
+        if (this.callbacks.returnHome) {
+            this.callbacks.returnHome();
+        }
+        this.hide();
+    }
 
   hide() {
     this.isVisible = false;
@@ -119,10 +139,11 @@ class Menu {
     this.hide();
   }
 
-  setCallbacks(resumeCallback, restartCallback) {
-    this.callbacks.resume = resumeCallback;
-    this.callbacks.restart = restartCallback;
-  }
+  setCallbacks(resumeCallback, restartCallback, returnHomeCallback) {
+        this.callbacks.resume = resumeCallback;
+        this.callbacks.restart = restartCallback;
+        this.callbacks.returnHome = returnHomeCallback;
+    }
 
   isMenuVisible() {
     return this.isVisible;

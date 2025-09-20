@@ -13,7 +13,11 @@ let frameCount = 0;
 let fps = 0;
 
 function gameLoop(currentTime) {
-  const deltaTime = currentTime - lastTime;
+  // Add RAF at start to ensure next frame is scheduled
+  requestAnimationFrame(gameLoop);
+
+  // Use fixed time step to prevent variable updates
+  const deltaTime = Math.min(currentTime - lastTime, 16.67); // Cap at ~60 FPS
   lastTime = currentTime;
 
   // Handle input for pause/unpause
@@ -30,6 +34,12 @@ function gameLoop(currentTime) {
 
   // Only update game logic if playing
   if (gameState.isPlaying()) {
+    updateGame(deltaTime);
+  }
+}
+
+// Separate update logic to reduce main loop complexity
+function updateGame(deltaTime) {
     paddle.update(deltaTime, inputHandler);
     ball.update(deltaTime);
     ball.checkPaddleCollision(paddle);
@@ -37,30 +47,26 @@ function gameLoop(currentTime) {
     // Check brick collisions
     const brickCollision = brickManager.checkCollisions(ball);
     if (brickCollision.hit) {
-      console.log(
-        `Brick hit! Remaining: ${brickManager.getRemainingBricksCount()}`
-      );
-
-      // Check if all bricks are destroyed
-      if (brickManager.areAllBricksDestroyed()) {
-        levelComplete();
-      }
+        if (brickManager.areAllBricksDestroyed()) {
+            levelComplete();
+        }
     }
 
     // Check if ball is out of bounds (game over condition)
     if (ball.isOutOfBounds()) {
-      gameOver();
+        gameOver();
     }
 
+    // FPS monitoring
     frameCount++;
     if (frameCount % GAME_CONSTANTS.FPS_LOG_INTERVAL === 0) {
-      fps = Math.round(1000 / deltaTime);
-      console.log(`FPS: ${fps}`);
+        const currentFPS = Math.round(1000 / deltaTime);
+        fps = currentFPS;
+        
+        if (currentFPS < GAME_CONSTANTS.MIN_ACCEPTABLE_FPS) {
+            console.warn(`FPS Drop Detected: ${currentFPS} FPS at ${new Date().toISOString()}`);
+        }
     }
-  }
-
-  // Always continue the game loop to maintain 60FPS
-  requestAnimationFrame(gameLoop);
 }
 
 function pauseGame() {
@@ -173,6 +179,10 @@ function showScreen(screenId) {
 }
 
 function startGame() {
+    // Reset game screen content first
+    const gameScreenElement = document.getElementById('gameScreen');
+    gameScreenElement.innerHTML = '<img src="assets/background.jpg" alt="Game Background" id="backgroundImage">';
+    
     showScreen('gameScreen');
     
     try {
@@ -182,8 +192,9 @@ function startGame() {
         ball = new Ball();
         brickManager = new BrickManager();
         levelManager = new LevelManager();
-
-        // Configure game objects
+        
+        // Configure game screen
+        gameScreen = new GameScreen();
         paddle.setGameScreenWidth(gameScreen.width);
         ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
         ball.positionOnPaddle(paddle);
@@ -193,22 +204,53 @@ function startGame() {
         gameScreen.addGameObject(ball);
         levelManager.generateBricks(gameScreen, brickManager);
 
+        // Initialize score manager
         scoreManager = new ScoreManager();
         scoreManager.addToGameScreen(gameScreen);
         scoreManager.startLevel();
-        
+
         // Set up menu
+        menu.setCallbacks(resumeGame, restartGame, returnToHome);
         gameScreen.element.appendChild(menu.element);
-        menu.setCallbacks(resumeGame, restartGame);
 
         // Start game
         gameState.setState("playing");
-        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
         requestAnimationFrame(gameLoop);
+        
+        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
     }
+}
+
+function returnToHome() {
+    // Stop any ongoing animations/updates
+    scoreManager.stopTimeUpdate();
+    //cancelAnimationFrame(gameLoop);
+
+    // Reset all game objects
+    ball.reset(paddle);
+    brickManager.clearBricks();
+    levelManager.reset();
+    scoreManager.reset();
+    
+    // Clean up game screen
+    // if (gameScreen && gameScreen.element) {
+    //     gameScreen.element.innerHTML = '';
+    // }
+    
+    // Reset game state
+    gameState.setState("menu");
+    menu.hide();
+    
+    // Show home screen
+    showScreen('homepage');
+
+    // Reset game screen content
+    const gameScreen = document.getElementById('gameScreen');
+    gameScreen.innerHTML = '<img src="assets/background.jpg" alt="Game Background" id="backgroundImage">';
+
 }
 
 function showInstructions() {
