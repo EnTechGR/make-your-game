@@ -41,10 +41,11 @@ class Brick {
   }
 
   destroy() {
-    this.isDestroyed = true;
-    if (this.element && this.element.parentNode) {
-      this.element.parentNode.removeChild(this.element);
-    }
+        this.isDestroyed = true;
+        if (this.element && this.element.parentNode) {
+            scoreManager.addBrickPoints(this.colorIndex + 1);
+            this.element.parentNode.removeChild(this.element);
+        }
   }
 
   checkCollision(ball) {
@@ -119,6 +120,15 @@ class BrickManager {
 
     return { hit: false };
   }
+
+  clearBricks() {
+        this.bricks.forEach((brick) => {
+            if (brick.element && brick.element.parentNode) {
+                brick.element.parentNode.removeChild(brick.element);
+            }
+        });
+        this.bricks = [];
+    }
 
   reset() {
     this.bricks.forEach((brick) => {

@@ -1,0 +1,86 @@
+class LevelManager {
+    constructor() {
+        this.currentLevel = 1;
+        this.maxLevels = 3;
+        this.brickPatterns = {
+            1: [
+                [1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1],
+                [2, 2, 2, 2, 2, 2],
+            ],
+            2: [
+                [2, 2, 2, 2, 2, 2],
+                [1, 1, 1, 1, 1, 1],
+                [2, 2, 2, 2, 2, 2],
+                [1, 1, 1, 1, 1, 1],
+            ],
+            3: [
+                [3, 3, 3, 3, 3, 3],
+                [2, 2, 2, 2, 2, 2],
+                [1, 1, 1, 1, 1, 1],
+                [2, 2, 2, 2, 2, 2],
+                [3, 3, 3, 3, 3, 3],
+            ]
+        };
+
+        this.levelConfigs = {
+            1: { ballSpeed: 200, paddleSpeed: 400 },
+            2: { ballSpeed: 250, paddleSpeed: 450 },
+            3: { ballSpeed: 300, paddleSpeed: 500 }
+        };
+    }
+
+    getCurrentLevel() {
+        return this.currentLevel;
+    }
+
+    isLastLevel() {
+        return this.currentLevel === this.maxLevels;
+    }
+
+    nextLevel() {
+        if (this.isLastLevel()) {
+            return null;
+        }
+        this.currentLevel++;
+        return this.getLevelConfig();
+    }
+
+    getLevelConfig(level = null) {
+        const targetLevel = level || this.currentLevel;
+        return this.levelConfigs[targetLevel];
+    }
+
+    generateBricks(gameScreen, brickManager) {
+        const pattern = this.brickPatterns[this.currentLevel];
+        brickManager.clearBricks();
+
+        const totalWidth = pattern[0].length * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
+        const offsetLeft = (GAME_CONSTANTS.SCREEN_WIDTH - totalWidth) / 2;
+
+        pattern.forEach((row, rowIndex) => {
+            row.forEach((colorIndex, colIndex) => {
+                // Ensure colorIndex is within bounds of BRICK_COLORS array
+                const safeColorIndex = colorIndex % GAME_CONSTANTS.BRICK_COLORS.length;
+                
+                const x = offsetLeft + colIndex * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
+                const y = GAME_CONSTANTS.BRICK_OFFSET_TOP + rowIndex * (GAME_CONSTANTS.BRICK_HEIGHT + GAME_CONSTANTS.BRICK_PADDING);
+                
+                const brick = new Brick(x, y, safeColorIndex);
+                brickManager.bricks.push(brick);
+                gameScreen.addGameObject(brick);
+            });
+        });
+    }
+
+    updateGameSpeed(ball, paddle) {
+        const config = this.getLevelConfig();
+        ball.speed = config.ballSpeed;
+        paddle.speed = config.paddleSpeed;
+    }
+
+    reset() {
+        this.currentLevel = 1;
+        return this.getLevelConfig(1);
+    }
+}

@@ -5,6 +5,8 @@ let inputHandler;
 let brickManager;
 let gameState;
 let menu;
+let levelManager;
+let scoreManager;
 
 let lastTime = 0;
 let frameCount = 0;
@@ -80,129 +82,118 @@ function gameOver() {
 }
 
 function levelComplete() {
-  gameState.setState("levelComplete");
-  menu.show("levelComplete");
-  console.log("Level complete - all bricks destroyed");
+    if (levelManager.isLastLevel()) {
+        const finalScore = scoreManager.getFinalScore();
+        gameState.setState("gameComplete");
+        menu.show("gameComplete", finalScore);
+    } else {
+        const levelBonus = scoreManager.calculateTimeBonus();
+        scoreManager.startLevel(); // Reset timer for next level
+        const nextLevelConfig = levelManager.nextLevel();
+        levelManager.generateBricks(gameScreen, brickManager);
+        levelManager.updateGameSpeed(ball, paddle);
+        ball.reset(paddle);
+        gameState.setState("playing");
+    }
 }
 
 function restartGame() {
   // Reset all game objects
   ball.reset(paddle);
-  brickManager.reset();
-  brickManager.addBricksToGameScreen(gameScreen);
+  brickManager.clearBricks(); // Clear existing bricks first
+  
+  // Reset level manager to level 1
+  levelManager.reset();
+  levelManager.generateBricks(gameScreen, brickManager);
+  levelManager.updateGameSpeed(ball, paddle);
+  scoreManager.reset();
+  scoreManager.startLevel();
 
   // Resume playing
   gameState.setState("playing");
   menu.hide();
 
-  console.log("Game restarted");
+  console.log("Game restarted from level 1");
 }
 
 window.addEventListener("load", () => {
-  console.log("Arkanoid Game - DOM-based version loaded");
-  console.log(
-    `Game screen size: ${GAME_CONSTANTS.SCREEN_WIDTH}x${GAME_CONSTANTS.SCREEN_HEIGHT} pixels`
-  );
+    console.log("Arkanoid Game - DOM-based version loaded");
+    
+    // Initialize event listeners
+    const playBtn = document.getElementById('playBtn');
+    const instructionsBtn = document.getElementById('instructionsBtn');
+    const closeBtn = document.querySelector('.close');
 
-  try {
-    // Initialize game state and menu
-    gameState = new GameState();
-    menu = new Menu();
+    if (playBtn && instructionsBtn && closeBtn) {
+        playBtn.addEventListener('click', startGame);
+        instructionsBtn.addEventListener('click', showInstructions);
+        closeBtn.addEventListener('click', hideInstructions);
+    } else {
+        console.error("Required UI elements not found!");
+        return;
+    }
 
-    // Initialize game objects
-    inputHandler = new InputHandler();
-    paddle = new Paddle();
-    ball = new Ball();
-    brickManager = new BrickManager();
-
-    gameScreen = new GameScreen();
-    paddle.setGameScreenWidth(gameScreen.width);
-    ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
-    ball.positionOnPaddle(paddle);
-
-    // Add game objects to screen
-    gameScreen.addGameObject(paddle);
-    gameScreen.addGameObject(ball);
-    brickManager.addBricksToGameScreen(gameScreen);
-
-    // Add menu to game screen
-    gameScreen.element.appendChild(menu.element);
-
-    // Set menu callbacks
-    menu.setCallbacks(resumeGame, restartGame);
-
-    console.log(
-      "Game ready - use Arrow Keys or A/D to move paddle, ESC to pause"
-    );
-
-    requestAnimationFrame(gameLoop);
-  } catch (error) {
-    console.error("Failed to initialize game:", error);
-    document.body.innerHTML =
-      "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
-    return;
-  }
+    // Initialize basic game components
+    try {
+        gameState = new GameState();
+        menu = new Menu();
+        gameScreen = new GameScreen();
+    } catch (error) {
+        console.error("Failed to initialize game:", error);
+        document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
+    }
 });
 
-// let gameScreen;
-// let paddle;
-// let ball;
-// let inputHandler;
-// let brickManager;
+function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(screen => {
+        screen.classList.remove('active');
+    });
+    document.getElementById(screenId).classList.add('active');
+}
 
-// let lastTime = 0;
-// let frameCount = 0;
-// let fps = 0;
+function startGame() {
+    showScreen('gameScreen');
+    
+    try {
+        // Initialize game objects
+        inputHandler = new InputHandler();
+        paddle = new Paddle();
+        ball = new Ball();
+        brickManager = new BrickManager();
+        levelManager = new LevelManager();
 
-// function gameLoop(currentTime) {
-//   const deltaTime = currentTime - lastTime;
-//   lastTime = currentTime;
+        // Configure game objects
+        paddle.setGameScreenWidth(gameScreen.width);
+        ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
+        ball.positionOnPaddle(paddle);
 
-//   paddle.update(deltaTime, inputHandler);
-//   ball.update(deltaTime);
-//   ball.checkPaddleCollision(paddle);
+        // Add objects to game screen
+        gameScreen.addGameObject(paddle);
+        gameScreen.addGameObject(ball);
+        levelManager.generateBricks(gameScreen, brickManager);
 
-//   // Check brick collisions
-//   const brickCollision = brickManager.checkCollisions(ball);
-//   if (brickCollision.hit) {
-//     console.log(`Brick hit!`);
-//   }
+        scoreManager = new ScoreManager();
+        scoreManager.addToGameScreen(gameScreen);
+        scoreManager.startLevel();
+        
+        // Set up menu
+        gameScreen.element.appendChild(menu.element);
+        menu.setCallbacks(resumeGame, restartGame);
 
-//   frameCount++;
-//   if (frameCount % GAME_CONSTANTS.FPS_LOG_INTERVAL === 0) {
-//     fps = Math.round(1000 / deltaTime);
-//     console.log(`FPS: ${fps}`);
-//   }
+        // Start game
+        gameState.setState("playing");
+        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
+        requestAnimationFrame(gameLoop);
+    } catch (error) {
+        console.error("Failed to initialize game:", error);
+        document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
+    }
+}
 
-//   requestAnimationFrame(gameLoop);
-// }
+function showInstructions() {
+    document.getElementById('instructionsModal').style.display = 'block';
+}
 
-// window.addEventListener("load", () => {
-//   console.log("Arkanoid Game - DOM-based version loaded");
-//   console.log(
-//     `Game screen size: ${GAME_CONSTANTS.SCREEN_WIDTH}x${GAME_CONSTANTS.SCREEN_HEIGHT} pixels`
-//   );
-
-//   try {
-//     inputHandler = new InputHandler();
-//     paddle = new Paddle();
-//     ball = new Ball();
-//     brickManager = new BrickManager();
-
-//     gameScreen = new GameScreen();
-//     paddle.setGameScreenWidth(gameScreen.width);
-//     ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
-//     ball.positionOnPaddle(paddle);
-//     gameScreen.addGameObject(paddle);
-//     gameScreen.addGameObject(ball);
-//     brickManager.addBricksToGameScreen(gameScreen);
-//     console.log("Game ready - use Arrow Keys or A/D to move paddle");
-
-//     requestAnimationFrame(gameLoop);
-//   } catch (error) {
-//     console.error("Failed to initialize game:", error);
-//     document.body.innerHTML =
-//       "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
-//     return;
-//   }
-// });
+function hideInstructions() {
+    document.getElementById('instructionsModal').style.display = 'none';
+}

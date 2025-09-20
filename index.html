@@ -5,13 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arkanoid Game - Home</title>
     <link rel="stylesheet" href="assets/css/style.css" />
+    
+    <!-- Load constants and utilities first -->
+    <script src="js/constants.js"></script>
+    <script src="js/imageLoader.js"></script>
+    
+    <!-- Load game objects -->
+    <script src="js/Paddle.js"></script>
+    <script src="js/Ball.js"></script>
+    <script src="js/Brick.js"></script>
+    <script src="js/Boss.js"></script>
+    
+    <!-- Load game components -->
+    <script src="js/GameState.js"></script>
+    <script src="js/Menu.js"></script>
+    <script src="js/GameScreen.js"></script>
+    <script src="js/Game.js"></script>
+    
+    <!-- Load managers and handlers -->
+    <script src="js/InputHandler.js"></script>
+    <script src="js/LevelManager.js"></script>
+    <script src="js/StoryManager.js"></script>
+    <script src="js/UI.js"></script>
+    <script src="js/ScoreManager.js"></script>
+    
+    <!-- Load main.js last -->
+    <script src="js/main.js"></script>
   </head>
   <body>
-    <div id="homepage">
+    <div id="homepage" class="screen active">
       <h1>Arkanoid Game</h1>
       <div class="button-container">
-        <button id="instructionsBtn" onclick="showInstructions()">Instructions</button>
-        <button id="playBtn" onclick="location.href='level_1.html'">Play Game</button>
+        <button id="instructionsBtn">Instructions</button>
+        <button id="playBtn">Play Game</button>
       </div>
       
       <div id="instructionsModal" class="modal">
@@ -25,22 +51,8 @@
       </div>
     </div>
 
-    <script>
-      function showInstructions() {
-        const modal = document.getElementById("instructionsModal");
-        modal.style.display = "block";
-      }
-
-      document.querySelector(".close").onclick = function() {
-        document.getElementById("instructionsModal").style.display = "none";
-      }
-
-      window.onclick = function(event) {
-        const modal = document.getElementById("instructionsModal");
-        if (event.target == modal) {
-          modal.style.display = "none";
-        }
-      }
-    </script>
+    <div id="gameScreen" class="screen">
+      <img src="assets/background.jpg" alt="Game Background" id="backgroundImage">
+    </div>
   </body>
 </html>
