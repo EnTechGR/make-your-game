@@ -87,13 +87,34 @@ function levelComplete() {
         gameState.setState("gameComplete");
         menu.show("gameComplete", finalScore);
     } else {
-        const levelBonus = scoreManager.calculateTimeBonus();
-        scoreManager.startLevel(); // Reset timer for next level
-        const nextLevelConfig = levelManager.nextLevel();
-        levelManager.generateBricks(gameScreen, brickManager);
-        levelManager.updateGameSpeed(ball, paddle);
-        ball.reset(paddle);
-        gameState.setState("playing");
+        // Pause the game and show level completion screen
+        gameState.setState("levelComplete");
+        scoreManager.stopTimeUpdate();
+        
+        // Get level completion data
+        const completionData = levelManager.getLevelCompletionData(scoreManager);
+        
+        // Update the level completion screen
+        document.getElementById('levelNumber').textContent = completionData.level;
+        document.getElementById('levelTime').textContent = completionData.timeSpent;
+        document.getElementById('levelScore').textContent = completionData.score;
+        document.getElementById('timeBonus').textContent = completionData.timeBonus;
+        document.getElementById('totalScore').textContent = completionData.totalScore;
+        document.getElementById('nextLevelNumber').textContent = completionData.nextLevel;
+        
+        // Show the level completion screen
+        showScreen('levelComplete');
+
+        // Add event listener for the next level button
+        document.getElementById('nextLevelBtn').onclick = () => {
+            const nextLevelConfig = levelManager.nextLevel();
+            levelManager.generateBricks(gameScreen, brickManager);
+            levelManager.updateGameSpeed(ball, paddle);
+            ball.reset(paddle);
+            scoreManager.startLevel();
+            gameState.setState("playing");
+            showScreen('gameScreen');
+        };
     }
 }
 

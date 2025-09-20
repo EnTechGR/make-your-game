@@ -83,4 +83,15 @@ class LevelManager {
         this.currentLevel = 1;
         return this.getLevelConfig(1);
     }
+
+    getLevelCompletionData(scoreManager) {
+        return {
+            level: this.currentLevel,
+            timeSpent: ((Date.now() - scoreManager.startTime) / 1000).toFixed(1),
+            score: scoreManager.score,
+            timeBonus: scoreManager.calculateTimeBonus(),
+            totalScore: scoreManager.getFinalScore(),
+            nextLevel: this.currentLevel + 1
+        };
+    }
 }

@@ -98,3 +98,45 @@ button:hover {
     height: 100%;
     object-fit: cover;
 }
+
+.level-complete-content {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: rgba(0, 0, 0, 0.9);
+    padding: 2rem;
+    border-radius: 10px;
+    text-align: center;
+    color: white;
+    min-width: 300px;
+}
+
+.level-complete-content h2 {
+    color: #4CAF50;
+    margin-bottom: 1.5rem;
+}
+
+.stats {
+    margin: 2rem 0;
+    font-size: 1.2rem;
+}
+
+.stats p {
+    margin: 0.5rem 0;
+}
+
+#nextLevelBtn {
+    background-color: #4CAF50;
+    color: white;
+    padding: 1rem 2rem;
+    border: none;
+    border-radius: 5px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+#nextLevelBtn:hover {
+    background-color: #45a049;
+}
