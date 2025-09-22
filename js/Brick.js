@@ -6,6 +6,8 @@ class Brick {
     this.width = GAME_CONSTANTS.BRICK_WIDTH;
     this.height = GAME_CONSTANTS.BRICK_HEIGHT;
     this.colorIndex = colorIndex;
+    this.maxHits = colorIndex; // 1 = 1 hit, 2 = 2 hits, 3 = 3 hits
+    this.currentHits = 0;
     this.sprite = GAME_CONSTANTS.BRICK_COLORS[colorIndex].sprite;
     this.isDestroyed = false;
 
@@ -38,6 +40,25 @@ class Brick {
       top: this.y,
       bottom: this.y + this.height,
     };
+  }
+
+  hit() {
+    this.currentHits++;
+    if (this.currentHits >= this.maxHits) {
+      this.destroy();
+      return true; // Brick destroyed
+    } else {
+      // Change appearance to show damage
+      this.updateAppearance();
+      scoreManager.addBrickPoints(Math.floor((this.colorIndex + 1) / 2)); // Partial points for partial hits
+      return false; // Brick still alive
+    }
+  }
+
+  updateAppearance() {
+    // Make brick slightly transparent to show it's been hit
+    const opacity = 1 - (this.currentHits / this.maxHits) * 0.4;
+    this.element.style.opacity = opacity;
   }
 
   destroy() {
@@ -107,7 +128,7 @@ class BrickManager {
     }
 
     if (hitBrick) {
-      hitBrick.destroy();
+      const brickDestroyed = hitBrick.hit();
 
       // Simple collision response - reverse ball's Y velocity
       ball.vy = -ball.vy;
@@ -115,6 +136,7 @@ class BrickManager {
       return {
         hit: true,
         brick: hitBrick,
+        destroyed: brickDestroyed,
       };
     }
 
