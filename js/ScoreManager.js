@@ -1,6 +1,7 @@
 class ScoreManager {
     constructor() {
         this.score = 0;
+        this.lives = 3;
         this.startTime = null;
         this.timeBonus = 0;
         this.animationFrameId = null;
@@ -29,6 +30,16 @@ class ScoreManager {
         this.timeElement.style.fontFamily = 'Arial, sans-serif';
         this.timeElement.style.fontSize = '20px';
         this.timeElement.style.zIndex = '1000';
+
+        this.livesElement = document.createElement('div');
+        this.livesElement.className = 'lives-display';
+        this.livesElement.style.position = 'absolute';
+        this.livesElement.style.top = '70px';
+        this.livesElement.style.right = '10px';
+        this.livesElement.style.color = 'white';
+        this.livesElement.style.fontFamily = 'Arial, sans-serif';
+        this.livesElement.style.fontSize = '20px';
+        this.livesElement.style.zIndex = '1000';
 
         this.updateDisplay();
     }
@@ -86,6 +97,7 @@ class ScoreManager {
 
     updateDisplay() {
         this.scoreElement.textContent = `Score: ${this.score}`;
+        this.livesElement.textContent = `Lives: ${this.lives}`;
         if (this.startTime) {
             const elapsed = this.getElapsedTime().toFixed(1);
             this.timeElement.textContent = `Time: ${elapsed}s`;
@@ -120,8 +132,15 @@ class ScoreManager {
     }
 
 
+    loseLife() {
+        this.lives--;
+        this.updateDisplay();
+        return this.lives <= 0; // Return true if game over
+    }
+
     reset() {
         this.score = 0;
+        this.lives = 3;
         this.startTime = null;
         this.timeBonus = 0;
         this.pausedTime = 0;
@@ -132,5 +151,6 @@ class ScoreManager {
     addToGameScreen(gameScreen) {
         gameScreen.element.appendChild(this.scoreElement);
         gameScreen.element.appendChild(this.timeElement);
+        gameScreen.element.appendChild(this.livesElement);
     }
 }

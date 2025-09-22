@@ -52,9 +52,9 @@ function updateGame(deltaTime) {
         }
     }
 
-    // Check if ball is out of bounds (game over condition)
+    // Check if ball is out of bounds (lose life condition)
     if (ball.isOutOfBounds()) {
-        gameOver();
+        loseLife();
     }
 
     // FPS monitoring
@@ -81,6 +81,20 @@ function resumeGame() {
   scoreManager.resume();
   menu.hide();
   console.log("Game resumed");
+}
+
+function loseLife() {
+  const gameOver = scoreManager.loseLife();
+  if (gameOver) {
+    scoreManager.stopTimeUpdate();
+    gameState.setState("gameOver");
+    menu.show("gameOver");
+    console.log("Game over - no lives remaining");
+  } else {
+    // Reset ball position but keep playing
+    ball.reset(paddle);
+    console.log(`Life lost - ${scoreManager.lives} lives remaining`);
+  }
 }
 
 function gameOver() {
