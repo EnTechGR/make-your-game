@@ -71,12 +71,14 @@ function updateGame(deltaTime) {
 
 function pauseGame() {
   gameState.setState("paused");
+  scoreManager.pause();
   menu.show("pause");
   console.log("Game paused");
 }
 
 function resumeGame() {
   gameState.setState("playing");
+  scoreManager.resume();
   menu.hide();
   console.log("Game resumed");
 }

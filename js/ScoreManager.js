@@ -4,6 +4,8 @@ class ScoreManager {
         this.startTime = null;
         this.timeBonus = 0;
         this.animationFrameId = null;
+        this.pausedTime = 0;
+        this.pauseStartTime = null;
         this.createScoreDisplay();
     }
 
@@ -61,10 +63,31 @@ class ScoreManager {
         return points;
     }
 
+    pause() {
+        if (this.startTime && !this.pauseStartTime) {
+            this.pauseStartTime = Date.now();
+        }
+    }
+
+    resume() {
+        if (this.pauseStartTime) {
+            this.pausedTime += Date.now() - this.pauseStartTime;
+            this.pauseStartTime = null;
+        }
+    }
+
+    getElapsedTime() {
+        if (!this.startTime) return 0;
+        const now = Date.now();
+        const totalTime = now - this.startTime;
+        const currentPausedTime = this.pauseStartTime ? (now - this.pauseStartTime) : 0;
+        return (totalTime - this.pausedTime - currentPausedTime) / 1000;
+    }
+
     updateDisplay() {
         this.scoreElement.textContent = `Score: ${this.score}`;
         if (this.startTime) {
-            const elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
+            const elapsed = this.getElapsedTime().toFixed(1);
             this.timeElement.textContent = `Time: ${elapsed}s`;
         }
     }
@@ -79,10 +102,16 @@ class ScoreManager {
 
     calculateTimeBonus() {
         if (!this.startTime) return 0;
-        const timeTaken = (Date.now() - this.startTime) / 1000; // Convert to seconds
+        const timeTaken = this.getElapsedTime(); // Use paused-adjusted time
         // Bonus formula: faster completion = higher bonus
-        // Example: 1000 points - (seconds * 10)
-        this.timeBonus = Math.max(1000 - Math.floor(timeTaken * 10), 0);
+        // 1000 points for very fast, then diminishing returns
+        // Always gives some bonus, even for slow completion
+        if (timeTaken <= 100) {
+            this.timeBonus = Math.max(1000 - Math.floor(timeTaken * 10), 100);
+        } else {
+            // After 100 seconds, give smaller bonus that still differentiates times
+            this.timeBonus = Math.max(100 - Math.floor((timeTaken - 100) * 2), 10);
+        }
         return this.timeBonus;
     }
 
@@ -90,18 +119,13 @@ class ScoreManager {
         return this.score + this.calculateTimeBonus();
     }
 
-    updateDisplay() {
-        this.scoreElement.textContent = `Score: ${this.score}`;
-        if (this.startTime) {
-            const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
-            this.timeElement.textContent = `Time: ${elapsed}s`;
-        }
-    }
 
     reset() {
         this.score = 0;
         this.startTime = null;
         this.timeBonus = 0;
+        this.pausedTime = 0;
+        this.pauseStartTime = null;
         this.updateDisplay();
     }
 
