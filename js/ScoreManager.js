@@ -7,6 +7,7 @@ class ScoreManager {
         this.animationFrameId = null;
         this.pausedTime = 0;
         this.pauseStartTime = null;
+        this.updateTimeFunction = this.createUpdateTimeFunction();
         this.createScoreDisplay();
     }
 
@@ -44,19 +45,22 @@ class ScoreManager {
         this.updateDisplay();
     }
 
+    createUpdateTimeFunction() {
+        return () => {
+            if (this.startTime) {
+                this.updateDisplay();
+                this.animationFrameId = requestAnimationFrame(this.updateTimeFunction);
+            }
+        };
+    }
+
     startLevel() {
         this.startTime = Date.now();
         this.startTimeUpdate();
     }
 
     startTimeUpdate() {
-        const updateTime = () => {
-            if (this.startTime) {
-                this.updateDisplay();
-                this.animationFrameId = requestAnimationFrame(updateTime);
-            }
-        };
-        updateTime();
+        this.updateTimeFunction();
     }
 
     stopTimeUpdate() {
@@ -77,6 +81,8 @@ class ScoreManager {
     pause() {
         if (this.startTime && !this.pauseStartTime) {
             this.pauseStartTime = Date.now();
+            // Stop the animation frame loop when pausing
+            this.stopTimeUpdate();
         }
     }
 
@@ -84,6 +90,8 @@ class ScoreManager {
         if (this.pauseStartTime) {
             this.pausedTime += Date.now() - this.pauseStartTime;
             this.pauseStartTime = null;
+            // Restart the time update animation loop when resuming
+            this.startTimeUpdate();
         }
     }
 

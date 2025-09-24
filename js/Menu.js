@@ -7,7 +7,9 @@ class Menu {
       restart: null,
       returnHome: null
     };
-    
+
+    this.titleElement = null;
+
     this.createMenuElement();
   }
 
@@ -31,11 +33,11 @@ class Menu {
     this.element.style.color = "white";
     this.element.style.fontFamily = "Arial, sans-serif";
 
-    const title = document.createElement("h2");
-    title.textContent = "PAUSED";
-    title.style.marginBottom = "30px";
-    title.style.fontSize = "36px";
-    title.style.textShadow = "2px 2px 4px rgba(0,0,0,0.8)";
+    this.titleElement = document.createElement("h2");
+    this.titleElement.textContent = "PAUSED";
+    this.titleElement.style.marginBottom = "30px";
+    this.titleElement.style.fontSize = "36px";
+    this.titleElement.style.textShadow = "2px 2px 4px rgba(0,0,0,0.8)";
     
     this.resumeButton = document.createElement("button");
     this.resumeButton.textContent = "Resume (ESC)";
@@ -65,7 +67,7 @@ class Menu {
       </div>
     `;
     
-    this.element.appendChild(title);
+    this.element.appendChild(this.titleElement);
     this.element.appendChild(this.resumeButton);
     this.element.appendChild(restartButton);
     this.element.appendChild(this.homeButton);
@@ -96,18 +98,17 @@ class Menu {
   show(type = 'pause') {
         this.isVisible = true;
         this.element.style.display = "flex";
-        
-        const title = this.element.querySelector("h2");
+
         if (type === 'gameOver') {
-            title.textContent = "GAME OVER";
+            this.titleElement.textContent = "GAME OVER";
             this.resumeButton.style.display = "none";
             this.homeButton.style.display = "block";
         } else if (type === 'levelComplete') {
-            title.textContent = "LEVEL COMPLETE";
+            this.titleElement.textContent = "LEVEL COMPLETE";
             this.resumeButton.style.display = "none";
             this.homeButton.style.display = "none";
         } else {
-            title.textContent = "PAUSED";
+            this.titleElement.textContent = "PAUSED";
             this.resumeButton.style.display = "block";
             this.homeButton.style.display = "none";
         }

@@ -8,12 +8,20 @@ let menu;
 let levelManager;
 let scoreManager;
 
+let levelNumberElement;
+let levelTimeElement;
+let levelScoreElement;
+let timeBonusElement;
+let totalScoreElement;
+let nextLevelNumberElement;
+let nextLevelBtn;
+
 let lastTime = 0;
 let frameCount = 0;
 let fps = 0;
 
 function gameLoop(currentTime) {
-  // Add RAF at start to ensure next frame is scheduled
+  // Always schedule next frame to handle input
   requestAnimationFrame(gameLoop);
 
   // Use fixed time step to prevent variable updates
@@ -116,27 +124,31 @@ function levelComplete() {
         // Get level completion data
         const completionData = levelManager.getLevelCompletionData(scoreManager);
         
-        // Update the level completion screen
-        document.getElementById('levelNumber').textContent = completionData.level;
-        document.getElementById('levelTime').textContent = completionData.timeSpent;
-        document.getElementById('levelScore').textContent = completionData.score;
-        document.getElementById('timeBonus').textContent = completionData.timeBonus;
-        document.getElementById('totalScore').textContent = completionData.totalScore;
-        document.getElementById('nextLevelNumber').textContent = completionData.nextLevel;
-        
+        // Update the level completion screen using cached references
+        if (levelNumberElement) levelNumberElement.textContent = completionData.level;
+        if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent;
+        if (levelScoreElement) levelScoreElement.textContent = completionData.score;
+        if (timeBonusElement) timeBonusElement.textContent = completionData.timeBonus;
+        if (totalScoreElement) totalScoreElement.textContent = completionData.totalScore;
+        if (nextLevelNumberElement) nextLevelNumberElement.textContent = completionData.nextLevel;
+
         // Show the level completion screen
         showScreen('levelComplete');
 
         // Add event listener for the next level button
-        document.getElementById('nextLevelBtn').onclick = () => {
-            const nextLevelConfig = levelManager.nextLevel();
-            levelManager.generateBricks(gameScreen, brickManager);
-            levelManager.updateGameSpeed(ball, paddle);
-            ball.reset(paddle);
-            scoreManager.startLevel();
-            gameState.setState("playing");
-            showScreen('gameScreen');
-        };
+        if (nextLevelBtn) {
+            nextLevelBtn.onclick = () => {
+                const nextLevelConfig = levelManager.nextLevel();
+                levelManager.updateGameSpeed(ball, paddle);
+                ball.reset(paddle);
+
+                levelManager.generateBricks(gameScreen, brickManager, () => {
+                    scoreManager.startLevel();
+                    gameState.setState("playing");
+                    showScreen('gameScreen');
+                });
+            };
+        }
     }
 }
 
@@ -144,24 +156,32 @@ function restartGame() {
   // Reset all game objects
   ball.reset(paddle);
   brickManager.clearBricks(); // Clear existing bricks first
-  
+
   // Reset level manager to level 1
   levelManager.reset();
-  levelManager.generateBricks(gameScreen, brickManager);
   levelManager.updateGameSpeed(ball, paddle);
   scoreManager.reset();
-  scoreManager.startLevel();
 
-  // Resume playing
-  gameState.setState("playing");
-  menu.hide();
-
-  console.log("Game restarted from level 1");
+  levelManager.generateBricks(gameScreen, brickManager, () => {
+    scoreManager.startLevel();
+    gameState.setState("playing");
+    menu.hide();
+    console.log("Game restarted from level 1");
+  });
 }
 
 window.addEventListener("load", () => {
     console.log("Arkanoid Game - DOM-based version loaded");
-    
+
+    // Cache DOM references for level complete screen
+    levelNumberElement = document.getElementById('levelNumber');
+    levelTimeElement = document.getElementById('levelTime');
+    levelScoreElement = document.getElementById('levelScore');
+    timeBonusElement = document.getElementById('timeBonus');
+    totalScoreElement = document.getElementById('totalScore');
+    nextLevelNumberElement = document.getElementById('nextLevelNumber');
+    nextLevelBtn = document.getElementById('nextLevelBtn');
+
     // Initialize event listeners
     const playBtn = document.getElementById('playBtn');
     const instructionsBtn = document.getElementById('instructionsBtn');
@@ -218,22 +238,23 @@ function startGame() {
         // Add objects to game screen
         gameScreen.addGameObject(paddle);
         gameScreen.addGameObject(ball);
-        levelManager.generateBricks(gameScreen, brickManager);
 
         // Initialize score manager
         scoreManager = new ScoreManager();
         scoreManager.addToGameScreen(gameScreen);
-        scoreManager.startLevel();
 
         // Set up menu
         menu.setCallbacks(resumeGame, restartGame, returnToHome);
         gameScreen.element.appendChild(menu.element);
 
-        // Start game
-        gameState.setState("playing");
-        requestAnimationFrame(gameLoop);
-        
-        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
+        // Generate bricks asynchronously to prevent frame drops
+        levelManager.generateBricks(gameScreen, brickManager, () => {
+            // Start game after all bricks are loaded
+            scoreManager.startLevel();
+            gameState.setState("playing");
+            requestAnimationFrame(gameLoop);
+            console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
+        });
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";

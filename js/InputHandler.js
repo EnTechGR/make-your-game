@@ -42,6 +42,8 @@ class InputHandler {
     }
     
     clearJustPressed() {
-        this.keyJustPressed = {};
+        for (const key in this.keyJustPressed) {
+            delete this.keyJustPressed[key];
+        }
     }
 }

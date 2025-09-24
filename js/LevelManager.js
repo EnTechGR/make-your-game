@@ -77,13 +77,16 @@ class LevelManager {
         return this.levelConfigs[targetLevel];
     }
 
-    generateBricks(gameScreen, brickManager) {
+    generateBricks(gameScreen, brickManager, callback = null) {
         const pattern = this.brickPatterns[this.currentLevel];
         brickManager.clearBricks();
 
         const totalWidth = pattern[0].length * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
         const offsetLeft = (GAME_CONSTANTS.SCREEN_WIDTH - totalWidth) / 2;
 
+        const bricksToCreate = [];
+
+        // Collect all brick data first (no DOM operations)
         pattern.forEach((row, rowIndex) => {
             row.forEach((colorIndex, colIndex) => {
                 // Skip empty spaces (0 values)
@@ -95,11 +98,39 @@ class LevelManager {
                 const x = offsetLeft + colIndex * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
                 const y = GAME_CONSTANTS.BRICK_OFFSET_TOP + rowIndex * (GAME_CONSTANTS.BRICK_HEIGHT + GAME_CONSTANTS.BRICK_PADDING);
 
-                const brick = new Brick(x, y, safeColorIndex);
-                brickManager.bricks.push(brick);
-                gameScreen.addGameObject(brick);
+                bricksToCreate.push({ x, y, colorIndex: safeColorIndex });
             });
         });
+
+        // Create bricks progressively across multiple frames
+        this.createBricksProgressively(bricksToCreate, gameScreen, brickManager, callback);
+    }
+
+    createBricksProgressively(bricksToCreate, gameScreen, brickManager, callback, batchSize = 8) {
+        let index = 0;
+
+        const createBatch = () => {
+            const endIndex = Math.min(index + batchSize, bricksToCreate.length);
+
+            // Create a batch of bricks
+            for (let i = index; i < endIndex; i++) {
+                const brickData = bricksToCreate[i];
+                const brick = new Brick(brickData.x, brickData.y, brickData.colorIndex);
+                brickManager.bricks.push(brick);
+                gameScreen.addGameObject(brick);
+            }
+
+            index = endIndex;
+
+            // Continue in next frame if more bricks to create
+            if (index < bricksToCreate.length) {
+                requestAnimationFrame(createBatch);
+            } else if (callback) {
+                callback();
+            }
+        };
+
+        createBatch();
     }
 
     updateGameSpeed(ball, paddle) {
