@@ -3,18 +3,27 @@ class GameScreen {
     this.element = null;
     this.width = GAME_CONSTANTS.SCREEN_WIDTH;
     this.height = GAME_CONSTANTS.SCREEN_HEIGHT;
-    
-    this.createGameScreenElement();
+    this.initialized = false;
   }
 
   createGameScreenElement() {
     this.element = document.getElementById("gameScreen");
     
     if (!this.element) {
-      throw new Error("GameScreen element not found in DOM");
+      console.warn("GameScreen element not found in DOM, will retry later");
+      return false;
     }
 
     this.setupGameScreen();
+    this.initialized = true;
+    return true;
+  }
+
+  ensureInitialized() {
+    if (!this.initialized) {
+      return this.createGameScreenElement();
+    }
+    return true;
   }
 
   setupGameScreen() {
@@ -27,13 +36,13 @@ class GameScreen {
   }
 
   appendChild(childElement) {
-    if (this.element) {
+    if (this.ensureInitialized() && this.element) {
       this.element.appendChild(childElement);
     }
   }
 
   removeChild(childElement) {
-    if (this.element && childElement.parentNode === this.element) {
+    if (this.ensureInitialized() && this.element && childElement.parentNode === this.element) {
       this.element.removeChild(childElement);
     }
   }

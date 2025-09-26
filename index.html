@@ -8,29 +8,38 @@
     
     <!-- Load constants and utilities first -->
     <script src="js/constants.js"></script>
-    <script src="js/imageLoader.js"></script>
+    <script src="js/manifest.js"></script>
+    <script src="js/assets.js"></script>
     
-    <!-- Load game objects -->
-    <script src="js/Paddle.js"></script>
-    <script src="js/Ball.js"></script>
-    <script src="js/Brick.js"></script>
-    <script src="js/Boss.js"></script>
+    <!-- Boot progress bar -->
+    <div id="bootProgress" style="position: fixed; top: 0; left: 0; width: 0%; height: 3px; background: #4CAF50; z-index: 10000; transition: width 0.3s ease;"></div>
     
-    <!-- Load game components -->
-    <script src="js/GameState.js"></script>
-    <script src="js/Menu.js"></script>
-    <script src="js/GameScreen.js"></script>
-    <script src="js/Game.js"></script>
+    <!-- Load all scripts statically -->
+    <script src="js/imageLoader.js?v=2"></script>
+    <script src="js/Paddle.js?v=2"></script>
+    <script src="js/Ball.js?v=4"></script>
+    <script src="js/Brick.js?v=3"></script>
+    <script src="js/Boss.js?v=2"></script>
+    <script src="js/GameScreen.js?v=2"></script>
+    <script src="js/GameState.js?v=2"></script>
+    <script src="js/Menu.js?v=2"></script>
+    <script src="js/InputHandler.js?v=2"></script>
+    <script src="js/LevelManager.js?v=2"></script>
+    <script src="js/ScoreManager.js?v=2"></script>
+    <script src="js/UI.js?v=2"></script>
+    <script src="js/StoryManager.js?v=3"></script>
+    <script src="js/Game.js?v=2"></script>
+    <script src="js/main.js?v=5"></script>
     
-    <!-- Load managers and handlers -->
-    <script src="js/InputHandler.js"></script>
-    <script src="js/LevelManager.js"></script>
-    <script src="js/StoryManager.js"></script>
-    <script src="js/UI.js"></script>
-    <script src="js/ScoreManager.js"></script>
-    
-    <!-- Load main.js last -->
-    <script src="js/main.js"></script>
+    <script>
+      // Simple boot with progress
+      document.addEventListener('DOMContentLoaded', async () => {
+        console.log("DOM Content Loaded - starting asset loading");
+        const bar = document.getElementById('bootProgress');
+        await AssetLoader.load(window.MANIFEST, { onProgress: ({ pct }) => { if (bar) bar.style.width = pct + '%'; } });
+        console.log("Assets loaded, game ready!");
+      });
+    </script>
   </head>
   <body>
     <div id="homepage" class="screen active">
@@ -38,6 +47,7 @@
       <div class="button-container">
         <button id="instructionsBtn">Instructions</button>
         <button id="playBtn">Play Game</button>
+        <button id="testStoryBtn">Test Story</button>
       </div>
       
       <div id="instructionsModal" class="modal">

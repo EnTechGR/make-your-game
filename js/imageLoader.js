@@ -17,6 +17,16 @@ class ImageLoader {
      * @returns {Promise<void>} A promise that resolves when the image is loaded.
      */
     loadImage(url) {
+        // Try to get from AssetLoader cache first
+        const cached = window.AssetLoader?.get('spritesheet');
+        if (cached) {
+            this.spriteSheet = cached;
+            this.isLoaded = true;
+            console.log('Sprite sheet loaded from cache.');
+            return Promise.resolve();
+        }
+        
+        // Fallback to original loading logic
         return new Promise((resolve, reject) => {
             this.spriteSheet = new Image();
             this.spriteSheet.onload = () => {

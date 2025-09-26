@@ -70,25 +70,32 @@ class Ball {
   }
 
   checkPaddleCollision(paddle) {
-    const ballBounds = this.getBounds();
-    const paddleBounds = paddle.getBounds();
+    // Avoid object allocations by calculating bounds inline
+    const ballLeft = this.x;
+    const ballRight = this.x + this.size;
+    const ballTop = this.y;
+    const ballBottom = this.y + this.size;
+    
+    const paddleLeft = paddle.x;
+    const paddleWidth = paddle.getWidth();
+    const paddleHeight = paddle.getHeight();
+    const paddleRight = paddleLeft + paddleWidth;
+    const paddleTop = paddle.y;
+    const paddleBottom = paddleTop + paddleHeight;
 
     if (
-      ballBounds.right >= paddleBounds.left &&
-      ballBounds.left <= paddleBounds.right &&
-      ballBounds.bottom >= paddleBounds.top &&
-      ballBounds.top <= paddleBounds.bottom
+      ballRight >= paddleLeft &&
+      ballLeft <= paddleRight &&
+      ballBottom >= paddleTop &&
+      ballTop <= paddleBottom
     ) {
       if (this.vy > 0) {
         this.vy = -Math.abs(this.vy);
-        this.y = paddleBounds.top - this.size;
+        this.y = paddleTop - this.size;
 
-        const paddleCenter =
-          paddleBounds.left + (paddleBounds.right - paddleBounds.left) / 2;
+        const paddleCenter = paddleLeft + paddleWidth / 2;
         const ballCenter = this.x + this.size / 2;
-        const hitOffset =
-          (ballCenter - paddleCenter) /
-          ((paddleBounds.right - paddleBounds.left) / 2);
+        const hitOffset = (ballCenter - paddleCenter) / (paddleWidth / 2);
 
         this.vx = hitOffset * 150;
       }
@@ -130,7 +137,7 @@ class Ball {
 
   positionOnPaddle(paddle) {
     this.x = paddle.getCenterX() - this.size / 2;
-    this.y = paddle.getBounds().top - this.size;
+    this.y = paddle.y - this.size;
     this.updatePosition();
   }
 }

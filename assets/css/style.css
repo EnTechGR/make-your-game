@@ -52,6 +52,27 @@ button:hover {
     background-color: rgba(0, 0, 0, 0.7);
 }
 
+/* Story overlay styles */
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(8,12,20,.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.overlay .overlay-content {
+    max-width: 80%;
+    max-height: 80%;
+    text-align: center;
+    padding: 2rem;
+    color: white;
+}
+
 .modal-content {
     background-color: #2a2a2a;
     color: white;

@@ -51,14 +51,22 @@ class Brick {
   checkCollision(ball) {
     if (this.isDestroyed) return false;
 
-    const ballBounds = ball.getBounds();
-    const brickBounds = this.getBounds();
+    // Avoid object allocations by calculating bounds inline
+    const ballLeft = ball.x;
+    const ballRight = ball.x + ball.size;
+    const ballTop = ball.y;
+    const ballBottom = ball.y + ball.size;
+    
+    const brickLeft = this.x;
+    const brickRight = this.x + this.width;
+    const brickTop = this.y;
+    const brickBottom = this.y + this.height;
 
     return (
-      ballBounds.right >= brickBounds.left &&
-      ballBounds.left <= brickBounds.right &&
-      ballBounds.bottom >= brickBounds.top &&
-      ballBounds.top <= brickBounds.bottom
+      ballRight >= brickLeft &&
+      ballLeft <= brickRight &&
+      ballBottom >= brickTop &&
+      ballTop <= brickBottom
     );
   }
 }
@@ -96,29 +104,25 @@ class BrickManager {
     });
   }
 
-  checkCollisions(ball) {
-    let hitBrick = null;
+  checkCollisions(ball, result) {
+    // Reset result object
+    result.hit = false;
+    result.brick = null;
 
     for (let brick of this.bricks) {
       if (brick.checkCollision(ball)) {
-        hitBrick = brick;
+        result.brick = brick;
+        result.hit = true;
         break;
       }
     }
 
-    if (hitBrick) {
-      hitBrick.destroy();
+    if (result.hit) {
+      result.brick.destroy();
 
       // Simple collision response - reverse ball's Y velocity
       ball.vy = -ball.vy;
-
-      return {
-        hit: true,
-        brick: hitBrick,
-      };
     }
-
-    return { hit: false };
   }
 
   clearBricks() {
