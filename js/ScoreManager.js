@@ -4,10 +4,14 @@ class ScoreManager {
         this.lives = 3;
         this.startTime = null;
         this.timeBonus = 0;
-        this.animationFrameId = null;
+        
         this.pausedTime = 0;
         this.pauseStartTime = null;
-        this.updateTimeFunction = this.createUpdateTimeFunction();
+
+        // Performance: Update time display only 10 times per second (instead of 60)
+        this.timeUpdateCounter = 0;
+        this.timeUpdateRate = 6; 
+
         this.createScoreDisplay();
     }
 
@@ -42,47 +46,36 @@ class ScoreManager {
         this.livesElement.style.fontSize = '20px';
         this.livesElement.style.zIndex = '1000';
 
-        this.updateDisplay();
+        this.updateScoreDisplay(); 
+        this.updateTimeDisplay();
     }
 
-    createUpdateTimeFunction() {
-        return () => {
-            if (this.startTime) {
-                this.updateDisplay();
-                this.animationFrameId = requestAnimationFrame(this.updateTimeFunction);
-            }
-        };
+    /**
+     * Reinstated: Stops time calculation and clears the current time.
+     * This method is called by main.js when the game ends or a level completes.
+     */
+    stopTimeUpdate() {
+        // Clear the start time, effectively stopping the timer
+        this.startTime = null; 
+        this.pauseStartTime = null; 
+        this.updateTimeDisplay(); 
     }
 
     startLevel() {
         this.startTime = Date.now();
-        this.startTimeUpdate();
-    }
-
-    startTimeUpdate() {
-        this.updateTimeFunction();
-    }
-
-    stopTimeUpdate() {
-        if (this.animationFrameId) {
-            cancelAnimationFrame(this.animationFrameId);
-            this.animationFrameId = null;
-        }
     }
 
     addBrickPoints(brickType) {
-        // Points based on brick type (higher rows = more points)
         const points = brickType * 100;
         this.score += points;
-        this.updateDisplay();
+        this.updateScoreDisplay(); 
         return points;
     }
 
     pause() {
         if (this.startTime && !this.pauseStartTime) {
             this.pauseStartTime = Date.now();
-            // Stop the animation frame loop when pausing
-            this.stopTimeUpdate();
+            // The time display will naturally freeze because render() logic uses getElapsedTime()
         }
     }
 
@@ -90,8 +83,6 @@ class ScoreManager {
         if (this.pauseStartTime) {
             this.pausedTime += Date.now() - this.pauseStartTime;
             this.pauseStartTime = null;
-            // Restart the time update animation loop when resuming
-            this.startTimeUpdate();
         }
     }
 
@@ -102,34 +93,56 @@ class ScoreManager {
         const currentPausedTime = this.pauseStartTime ? (now - this.pauseStartTime) : 0;
         return (totalTime - this.pausedTime - currentPausedTime) / 1000;
     }
-
-    updateDisplay() {
+    
+    updateScoreDisplay() {
         this.scoreElement.textContent = `Score: ${this.score}`;
         this.livesElement.textContent = `Lives: ${this.lives}`;
+    }
+
+    updateTimeDisplay() {
         if (this.startTime) {
             const elapsed = this.getElapsedTime().toFixed(1);
             this.timeElement.textContent = `Time: ${elapsed}s`;
+        } else {
+            // When stopped, display the calculated time or 0.0s
+            this.timeElement.textContent = `Time: ${this.getElapsedTime().toFixed(1)}s`;
+        }
+    }
+    
+    /**
+     * Performance: Called by the main game loop every frame, but only updates the DOM 10 times per second.
+     */
+    render() {
+        // Only run the throttle logic if the game time is currently running (i.e., not stopped or paused)
+        if (this.startTime && !this.pauseStartTime) { 
+            this.timeUpdateCounter++;
+
+            if (this.timeUpdateCounter >= this.timeUpdateRate) {
+                this.updateTimeDisplay();
+                this.timeUpdateCounter = 0;
+            }
         }
     }
 
     reset() {
-        this.stopTimeUpdate();
+        this.stopTimeUpdate(); // Stop time and clear startTime
+        
         this.score = 0;
-        this.startTime = null;
+        this.lives = 3;
         this.timeBonus = 0;
-        this.updateDisplay();
+        this.pausedTime = 0;
+        
+        this.updateScoreDisplay();
+        this.updateTimeDisplay(); // Display 0.0s after reset
     }
 
     calculateTimeBonus() {
         if (!this.startTime) return 0;
-        const timeTaken = this.getElapsedTime(); // Use paused-adjusted time
-        // Bonus formula: faster completion = higher bonus
-        // 1000 points for very fast, then diminishing returns
-        // Always gives some bonus, even for slow completion
+        const timeTaken = this.getElapsedTime();
+        
         if (timeTaken <= 100) {
             this.timeBonus = Math.max(1000 - Math.floor(timeTaken * 10), 100);
         } else {
-            // After 100 seconds, give smaller bonus that still differentiates times
             this.timeBonus = Math.max(100 - Math.floor((timeTaken - 100) * 2), 10);
         }
         return this.timeBonus;
@@ -139,21 +152,13 @@ class ScoreManager {
         return this.score + this.calculateTimeBonus();
     }
 
-
+    /**
+     * Correct: Returns true if the game should enter the 'gameOver' state.
+     */
     loseLife() {
         this.lives--;
-        this.updateDisplay();
-        return this.lives <= 0; // Return true if game over
-    }
-
-    reset() {
-        this.score = 0;
-        this.lives = 3;
-        this.startTime = null;
-        this.timeBonus = 0;
-        this.pausedTime = 0;
-        this.pauseStartTime = null;
-        this.updateDisplay();
+        this.updateScoreDisplay(); 
+        return this.lives <= 0; // CRITICAL: Returns true to trigger gameOver in main.js
     }
 
     addToGameScreen(gameScreen) {
