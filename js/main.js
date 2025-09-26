@@ -1,12 +1,17 @@
+// js/main.js (Final Corrected Version)
+
 let gameScreen;
 let paddle;
 let ball;
 let inputHandler;
-let brickManager;
 let gameState;
 let menu;
 let levelManager;
 let scoreManager;
+
+// NEW: Use BrickPool and store the list of actively visible bricks
+let brickPool;
+let activeBricks = []; // Array to hold only the bricks currently in play
 
 let levelNumberElement;
 let levelTimeElement;
@@ -21,29 +26,29 @@ let frameCount = 0;
 let fps = 0;
 
 function gameLoop(currentTime) {
-  // Always schedule next frame to handle input
-  requestAnimationFrame(gameLoop);
+    // Always schedule next frame to handle input
+    requestAnimationFrame(gameLoop);
 
-  // Use fixed time step to prevent variable updates
-  const deltaTime = Math.min(currentTime - lastTime, 16.67); // Cap at ~60 FPS
-  lastTime = currentTime;
+    // Use fixed time step to prevent variable updates
+    const deltaTime = Math.min(currentTime - lastTime, GAME_CONSTANTS.MAX_DELTA_TIME); 
+    lastTime = currentTime;
 
-  // Handle input for pause/unpause
-  if (inputHandler.isEscapeJustPressed()) {
-    if (gameState.isPlaying()) {
-      pauseGame();
-    } else if (gameState.isPaused()) {
-      resumeGame();
+    // Handle input for pause/unpause
+    if (inputHandler.isEscapeJustPressed()) {
+        if (gameState.isPlaying()) {
+            pauseGame();
+        } else if (gameState.isPaused()) {
+            resumeGame();
+        }
     }
-  }
 
-  // Clear just pressed keys after checking
-  inputHandler.clearJustPressed();
+    // Clear just pressed keys after checking
+    inputHandler.clearJustPressed();
 
-  // Only update game logic if playing
-  if (gameState.isPlaying()) {
-    updateGame(deltaTime);
-  }
+    // Only update game logic if playing
+    if (gameState.isPlaying()) {
+        updateGame(deltaTime);
+    }
 }
 
 // Separate update logic to reduce main loop complexity
@@ -52,10 +57,31 @@ function updateGame(deltaTime) {
     ball.update(deltaTime);
     ball.checkPaddleCollision(paddle);
 
-    // Check brick collisions
-    const brickCollision = brickManager.checkCollisions(ball);
-    if (brickCollision.hit) {
-        if (brickManager.areAllBricksDestroyed()) {
+    // CRITICAL CHANGE: Loop through the activeBricks array for collision checks
+    let hitBrick = null;
+    let brickDestroyed = false;
+
+    // Use activeBricks for collision checking
+    for (let i = 0; i < activeBricks.length; i++) {
+        const brick = activeBricks[i];
+        if (brick.checkCollision(ball)) {
+            hitBrick = brick;
+            brickDestroyed = hitBrick.hit();
+            break; // Only process one collision per frame
+        }
+    }
+    
+    if (hitBrick) {
+        // Simple collision response - reverse ball's Y velocity
+        ball.vy = -ball.vy;
+        
+        if (brickDestroyed) {
+            // Remove the destroyed brick from the currently active array (not the pool)
+            activeBricks.splice(activeBricks.indexOf(hitBrick), 1);
+        }
+        
+        // Check for level completion
+        if (activeBricks.length === 0) {
             levelComplete();
         }
     }
@@ -64,8 +90,8 @@ function updateGame(deltaTime) {
     if (ball.isOutOfBounds()) {
         loseLife();
     }
-
-    // FPS monitoring
+    
+    // FPS monitoring (restored original logic for simplicity)
     frameCount++;
     if (frameCount % GAME_CONSTANTS.FPS_LOG_INTERVAL === 0) {
         const currentFPS = Math.round(1000 / deltaTime);
@@ -78,37 +104,37 @@ function updateGame(deltaTime) {
 }
 
 function pauseGame() {
-  gameState.setState("paused");
-  scoreManager.pause();
-  menu.show("pause");
-  console.log("Game paused");
+    gameState.setState("paused");
+    scoreManager.pause();
+    menu.show("pause");
+    console.log("Game paused");
 }
 
 function resumeGame() {
-  gameState.setState("playing");
-  scoreManager.resume();
-  menu.hide();
-  console.log("Game resumed");
+    gameState.setState("playing");
+    scoreManager.resume();
+    menu.hide();
+    console.log("Game resumed");
 }
 
 function loseLife() {
-  const gameOver = scoreManager.loseLife();
-  if (gameOver) {
-    scoreManager.stopTimeUpdate();
-    gameState.setState("gameOver");
-    menu.show("gameOver");
-    console.log("Game over - no lives remaining");
-  } else {
-    // Reset ball position but keep playing
-    ball.reset(paddle);
-    console.log(`Life lost - ${scoreManager.lives} lives remaining`);
-  }
+    const gameOver = scoreManager.loseLife();
+    if (gameOver) {
+        scoreManager.stopTimeUpdate();
+        gameState.setState("gameOver");
+        menu.show("gameOver");
+        console.log("Game over - no lives remaining");
+    } else {
+        // Reset ball position but keep playing
+        ball.reset(paddle);
+        console.log(`Life lost - ${scoreManager.lives} lives remaining`);
+    }
 }
 
 function gameOver() {
-  gameState.setState("gameOver");
-  menu.show("gameOver");
-  console.log("Game over - ball out of bounds");
+    gameState.setState("gameOver");
+    menu.show("gameOver");
+    console.log("Game over - ball out of bounds");
 }
 
 function levelComplete() {
@@ -124,7 +150,7 @@ function levelComplete() {
         // Get level completion data
         const completionData = levelManager.getLevelCompletionData(scoreManager);
         
-        // Update the level completion screen using cached references
+        // Update the level completion screen
         if (levelNumberElement) levelNumberElement.textContent = completionData.level;
         if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent;
         if (levelScoreElement) levelScoreElement.textContent = completionData.score;
@@ -132,7 +158,7 @@ function levelComplete() {
         if (totalScoreElement) totalScoreElement.textContent = completionData.totalScore;
         if (nextLevelNumberElement) nextLevelNumberElement.textContent = completionData.nextLevel;
 
-        // Show the level completion screen
+        // Show the level completion screen (using the DOM element ID 'levelComplete')
         showScreen('levelComplete');
 
         // Add event listener for the next level button
@@ -142,32 +168,33 @@ function levelComplete() {
                 levelManager.updateGameSpeed(ball, paddle);
                 ball.reset(paddle);
 
-                levelManager.generateBricks(gameScreen, brickManager, () => {
-                    scoreManager.startLevel();
-                    gameState.setState("playing");
-                    showScreen('gameScreen');
-                });
+                // CRITICAL CHANGE: Use the new LevelManager.generateLevel method
+                activeBricks = levelManager.generateLevel(levelManager.currentLevel); 
+                
+                scoreManager.startLevel();
+                gameState.setState("playing");
+                showScreen('gameScreen');
             };
         }
     }
 }
 
 function restartGame() {
-  // Reset all game objects
-  ball.reset(paddle);
-  brickManager.clearBricks(); // Clear existing bricks first
+    // Reset all game objects
+    ball.reset(paddle);
+    
+    // Reset level manager to level 1 and get speed config
+    levelManager.reset();
+    levelManager.updateGameSpeed(ball, paddle);
+    scoreManager.reset();
 
-  // Reset level manager to level 1
-  levelManager.reset();
-  levelManager.updateGameSpeed(ball, paddle);
-  scoreManager.reset();
-
-  levelManager.generateBricks(gameScreen, brickManager, () => {
+    // CRITICAL CHANGE: Use the new LevelManager.generateLevel method
+    activeBricks = levelManager.generateLevel(levelManager.currentLevel); 
+    
     scoreManager.startLevel();
     gameState.setState("playing");
     menu.hide();
     console.log("Game restarted from level 1");
-  });
 }
 
 window.addEventListener("load", () => {
@@ -185,7 +212,8 @@ window.addEventListener("load", () => {
     // Initialize event listeners
     const playBtn = document.getElementById('playBtn');
     const instructionsBtn = document.getElementById('instructionsBtn');
-    const closeBtn = document.querySelector('.close');
+    // Assuming 'close' button is inside the modal
+    const closeBtn = document.querySelector('.close'); 
 
     if (playBtn && instructionsBtn && closeBtn) {
         playBtn.addEventListener('click', startGame);
@@ -200,7 +228,8 @@ window.addEventListener("load", () => {
     try {
         gameState = new GameState();
         menu = new Menu();
-        gameScreen = new GameScreen();
+        // NOTE: GameScreen initialized here for menu/pool access, but re-initialized in startGame
+        gameScreen = new GameScreen(); 
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
@@ -215,10 +244,7 @@ function showScreen(screenId) {
 }
 
 function startGame() {
-    // Reset game screen content first
-    const gameScreenElement = document.getElementById('gameScreen');
-    gameScreenElement.innerHTML = '<img src="assets/background.jpg" alt="Game Background" id="backgroundImage">';
-    
+    // Show game screen before initializing components
     showScreen('gameScreen');
     
     try {
@@ -226,18 +252,22 @@ function startGame() {
         inputHandler = new InputHandler();
         paddle = new Paddle();
         ball = new Ball();
-        brickManager = new BrickManager();
         levelManager = new LevelManager();
         
-        // Configure game screen
-        gameScreen = new GameScreen();
+        // NEW: Initialize BrickPool (Max bricks: 8 rows * 10 columns * 2 for safety)
+        const MAX_BRICKS_IN_POOL = 8 * 10 * 2;
+        brickPool = new BrickPool(gameScreen, MAX_BRICKS_IN_POOL);
+        // Inject the pool into the LevelManager
+        levelManager.setBrickPool(brickPool);
+
+        // Configure game screen (re-initialize if needed, though constructor does most setup)
         paddle.setGameScreenWidth(gameScreen.width);
         ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
         ball.positionOnPaddle(paddle);
 
-        // Add objects to game screen
-        gameScreen.addGameObject(paddle);
-        gameScreen.addGameObject(ball);
+        // Add objects to game screen (Ball and Paddle elements were created in their constructors)
+        gameScreen.addGameObject(paddle); // This calls gameScreen.appendChild(paddle.element)
+        gameScreen.addGameObject(ball);   // This calls gameScreen.appendChild(ball.element)
 
         // Initialize score manager
         scoreManager = new ScoreManager();
@@ -247,47 +277,39 @@ function startGame() {
         menu.setCallbacks(resumeGame, restartGame, returnToHome);
         gameScreen.element.appendChild(menu.element);
 
-        // Generate bricks asynchronously to prevent frame drops
-        levelManager.generateBricks(gameScreen, brickManager, () => {
-            // Start game after all bricks are loaded
-            scoreManager.startLevel();
-            gameState.setState("playing");
-            requestAnimationFrame(gameLoop);
-            console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
-        });
+        // CRITICAL CHANGE: Generate bricks immediately using the new pooling method
+        activeBricks = levelManager.generateLevel(levelManager.getCurrentLevel());
+
+        // Start game after bricks are set up
+        scoreManager.startLevel();
+        gameState.setState("playing");
+        requestAnimationFrame(gameLoop);
+        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
+
     } catch (error) {
         console.error("Failed to initialize game:", error);
-        document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please refresh the page.</div>";
+        document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
     }
 }
 
 function returnToHome() {
-    // Stop any ongoing animations/updates
+    // Stop time tracking
     scoreManager.stopTimeUpdate();
-    //cancelAnimationFrame(gameLoop);
 
-    // Reset all game objects
+    // Reset game state
+    gameState.setState("menu");
+    
+    // Reset objects using the pool's clear method
     ball.reset(paddle);
-    brickManager.clearBricks();
+    levelManager.clearBricks(); // Calls brickPool.resetPool()
     levelManager.reset();
     scoreManager.reset();
     
-    // Clean up game screen
-    // if (gameScreen && gameScreen.element) {
-    //     gameScreen.element.innerHTML = '';
-    // }
-    
-    // Reset game state
-    gameState.setState("menu");
+    // Hide menus and show home screen
     menu.hide();
-    
-    // Show home screen
     showScreen('homepage');
 
-    // Reset game screen content
-    const gameScreen = document.getElementById('gameScreen');
-    gameScreen.innerHTML = '<img src="assets/background.jpg" alt="Game Background" id="backgroundImage">';
-
+    // The game screen elements (paddle, ball, bricks) remain in the DOM but are reset/hidden.
 }
 
 function showInstructions() {

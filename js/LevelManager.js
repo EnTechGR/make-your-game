@@ -1,3 +1,5 @@
+// js/LevelManager.js (Updated)
+
 class LevelManager {
     constructor() {
         this.currentLevel = 1;
@@ -54,6 +56,7 @@ class LevelManager {
             4: { ballSpeed: 320, paddleSpeed: 490 },
             5: { ballSpeed: 360, paddleSpeed: 520 }
         };
+        this.brickPool = null;
     }
 
     getCurrentLevel() {
@@ -77,64 +80,64 @@ class LevelManager {
         return this.levelConfigs[targetLevel];
     }
 
-    generateBricks(gameScreen, brickManager, callback = null) {
-        const pattern = this.brickPatterns[this.currentLevel];
-        brickManager.clearBricks();
-
-        const totalWidth = pattern[0].length * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
-        const offsetLeft = (GAME_CONSTANTS.SCREEN_WIDTH - totalWidth) / 2;
-
-        const bricksToCreate = [];
-
-        // Collect all brick data first (no DOM operations)
-        pattern.forEach((row, rowIndex) => {
-            row.forEach((colorIndex, colIndex) => {
-                // Skip empty spaces (0 values)
-                if (colorIndex === 0) return;
-
-                // Ensure colorIndex is within bounds of BRICK_COLORS array
-                const safeColorIndex = colorIndex % GAME_CONSTANTS.BRICK_COLORS.length;
-
-                const x = offsetLeft + colIndex * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
-                const y = GAME_CONSTANTS.BRICK_OFFSET_TOP + rowIndex * (GAME_CONSTANTS.BRICK_HEIGHT + GAME_CONSTANTS.BRICK_PADDING);
-
-                bricksToCreate.push({ x, y, colorIndex: safeColorIndex });
-            });
-        });
-
-        // Create bricks progressively across multiple frames
-        this.createBricksProgressively(bricksToCreate, gameScreen, brickManager, callback);
+    /**
+     * Set the BrickPool instance from the main game loop.
+     */
+    setBrickPool(brickPool) {
+        this.brickPool = brickPool;
     }
 
-    createBricksProgressively(bricksToCreate, gameScreen, brickManager, callback, batchSize = 8) {
-        let index = 0;
+    /**
+     * Generates a level by reusing bricks from the BrickPool.
+     * @param {number} level The level number to generate.
+     * @returns {Brick[]} An array of currently active bricks.
+     */
+    generateLevel(level) {
+        if (!this.brickPool) {
+            console.error("BrickPool is not set. Cannot generate level.");
+            return [];
+        }
 
-        const createBatch = () => {
-            const endIndex = Math.min(index + batchSize, bricksToCreate.length);
+        // 1. Reset the pool: hides all bricks and marks them for reuse
+        this.brickPool.resetPool();
 
-            // Create a batch of bricks
-            for (let i = index; i < endIndex; i++) {
-                const brickData = bricksToCreate[i];
-                const brick = new Brick(brickData.x, brickData.y, brickData.colorIndex);
-                brickManager.bricks.push(brick);
-                gameScreen.addGameObject(brick);
+        const pattern = this.brickPatterns[level];
+
+        for (let row = 0; row < pattern.length; row++) {
+            for (let col = 0; col < pattern[row].length; col++) {
+                const colorIndex = pattern[row][col];
+                
+                if (colorIndex > 0) {
+                    const x = GAME_CONSTANTS.BRICK_OFFSET_LEFT + col * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
+                    const y = GAME_CONSTANTS.BRICK_OFFSET_TOP + row * (GAME_CONSTANTS.BRICK_HEIGHT + GAME_CONSTANTS.BRICK_PADDING);
+
+                    // 2. Get a brick from the pool
+                    const brick = this.brickPool.getBrick(); 
+                    
+                    // 3. Reuse it for the new position and type
+                    brick.reuse(x, y, colorIndex); 
+                }
             }
-
-            index = endIndex;
-
-            // Continue in next frame if more bricks to create
-            if (index < bricksToCreate.length) {
-                requestAnimationFrame(createBatch);
-            } else if (callback) {
-                callback();
-            }
-        };
-
-        createBatch();
+        }
+        
+        // Return the list of all currently active bricks for the Game loop's reference
+        return this.brickPool.getActiveBricks();
     }
+    
+    /**
+     * Clears all bricks by resetting the pool.
+     */
+    clearBricks() {
+        if (this.brickPool) {
+            this.brickPool.resetPool();
+        }
+    }
+    
+    // The obsolete 'createBricksProgressively' method has been removed.
 
     updateGameSpeed(ball, paddle) {
         const config = this.getLevelConfig();
+        // Assuming the Game loop will use these values to update Ball and Paddle properties
         ball.speed = config.ballSpeed;
         paddle.speed = config.paddleSpeed;
     }

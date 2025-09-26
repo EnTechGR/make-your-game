@@ -1,3 +1,5 @@
+// js/Brick.js (Updated)
+
 class Brick {
   constructor(x, y, colorIndex) {
     this.element = null;
@@ -6,9 +8,10 @@ class Brick {
     this.width = GAME_CONSTANTS.BRICK_WIDTH;
     this.height = GAME_CONSTANTS.BRICK_HEIGHT;
     this.colorIndex = colorIndex;
-    this.maxHits = colorIndex; // 1 = 1 hit, 2 = 2 hits, 3 = 3 hits
+    this.maxHits = colorIndex; 
     this.currentHits = 0;
-    this.sprite = GAME_CONSTANTS.BRICK_COLORS[colorIndex].sprite;
+    // Note: colorIndex 1 is the first *breakable* brick, corresponding to array index 0.
+    this.sprite = GAME_CONSTANTS.BRICK_COLORS[colorIndex - 1].sprite; 
     this.isDestroyed = false;
 
     this.createBrickElement();
@@ -21,16 +24,49 @@ class Brick {
     this.element.style.width = this.width + "px";
     this.element.style.height = this.height + "px";
     this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;
-    this.element.style.backgroundPosition = `-${this.sprite.x}px -${this.sprite.y}px`;
     this.element.style.backgroundRepeat = "no-repeat";
     this.element.style.imageRendering = "pixelated";
+    
+    // PERFORMANCE: Hint to the browser that this element will be transforming
+    this.element.style.willChange = 'transform'; 
 
     this.updatePosition();
+    this.updateSprite();
   }
 
+  /**
+   * CRITICAL PERFORMANCE CHANGE: Use CSS transform for GPU-accelerated placement.
+   */
   updatePosition() {
-    this.element.style.left = this.x + "px";
-    this.element.style.top = this.y + "px";
+    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
+  }
+  
+  updateSprite() {
+    this.element.style.backgroundPosition = `-${this.sprite.x}px -${this.sprite.y}px`;
+  }
+  
+  /**
+   * NEW: Hides the brick by moving it far off-screen for reuse.
+   */
+  hide() {
+    this.element.style.transform = `translate(-9999px, -9999px)`;
+  }
+
+  /**
+   * NEW: Resets and prepares the brick object for use in a new level.
+   */
+  reuse(x, y, colorIndex) {
+    this.x = x;
+    this.y = y;
+    this.colorIndex = colorIndex;
+    this.maxHits = colorIndex; 
+    this.currentHits = 0;
+    this.isDestroyed = false;
+    this.sprite = GAME_CONSTANTS.BRICK_COLORS[colorIndex - 1].sprite;
+    
+    this.updateSprite();
+    this.updatePosition(); // Place it at the new, visible location
+    this.element.style.opacity = 1; // Reset opacity
   }
 
   getBounds() {
@@ -42,32 +78,43 @@ class Brick {
     };
   }
 
+  /**
+   * Modified hit method for pooling. It hides the element instead of deleting it.
+   */
   hit() {
     this.currentHits++;
+    
     if (this.currentHits >= this.maxHits) {
-      this.destroy();
-      return true; // Brick destroyed
-    } else {
-      // Change appearance to show damage
-      this.updateAppearance();
-      scoreManager.addBrickPoints(Math.floor((this.colorIndex + 1) / 2)); // Partial points for partial hits
-      return false; // Brick still alive
+        this.isDestroyed = true;
+        // CRITICAL POOLING CHANGE: Hide the element instead of destroying it
+        this.hide(); 
+        if (typeof scoreManager !== 'undefined') {
+            scoreManager.addBrickPoints(this.colorIndex + 1);
+        }
+        return true; // Brick was destroyed
     }
+
+    this.updateAppearance();
+    
+    // Update sprite to the next damage state
+    const newColorIndex = this.maxHits - this.currentHits;
+    this.sprite = GAME_CONSTANTS.BRICK_COLORS[newColorIndex - 1].sprite;
+    this.updateSprite();
+
+    if (typeof scoreManager !== 'undefined') {
+        scoreManager.addBrickPoints(Math.floor((this.colorIndex + 1) / 2));
+    }
+    
+    return false; // Brick was not destroyed
   }
 
   updateAppearance() {
     // Make brick slightly transparent to show it's been hit
-    const opacity = 1 - (this.currentHits / this.maxHits) * 0.4;
+    const opacity = 1 - (this.currentHits / this.maxHits) * 0.3;
     this.element.style.opacity = opacity;
   }
 
-  destroy() {
-        this.isDestroyed = true;
-        if (this.element && this.element.parentNode) {
-            scoreManager.addBrickPoints(this.colorIndex + 1);
-            this.element.parentNode.removeChild(this.element);
-        }
-  }
+  // The 'destroy' method is now obsolete and removed for pooling.
 
   checkCollision(ball) {
     if (this.isDestroyed) return false;
@@ -84,88 +131,4 @@ class Brick {
   }
 }
 
-class BrickManager {
-  constructor() {
-    this.bricks = [];
-    this.createBricks();
-  }
-
-  createBricks() {
-    this.bricks = [];
-
-    for (let row = 0; row < GAME_CONSTANTS.BRICK_ROWS; row++) {
-      for (let col = 0; col < GAME_CONSTANTS.BRICK_COLS; col++) {
-        const x =
-          GAME_CONSTANTS.BRICK_OFFSET_LEFT +
-          col * (GAME_CONSTANTS.BRICK_WIDTH + GAME_CONSTANTS.BRICK_PADDING);
-        const y =
-          GAME_CONSTANTS.BRICK_OFFSET_TOP +
-          row * (GAME_CONSTANTS.BRICK_HEIGHT + GAME_CONSTANTS.BRICK_PADDING);
-
-        const colorIndex = row % GAME_CONSTANTS.BRICK_COLORS.length;
-        const brick = new Brick(x, y, colorIndex);
-        this.bricks.push(brick);
-      }
-    }
-  }
-
-  addBricksToGameScreen(gameScreen) {
-    this.bricks.forEach((brick) => {
-      if (!brick.isDestroyed) {
-        gameScreen.addGameObject(brick);
-      }
-    });
-  }
-
-  checkCollisions(ball) {
-    let hitBrick = null;
-
-    for (let brick of this.bricks) {
-      if (brick.checkCollision(ball)) {
-        hitBrick = brick;
-        break;
-      }
-    }
-
-    if (hitBrick) {
-      const brickDestroyed = hitBrick.hit();
-
-      // Simple collision response - reverse ball's Y velocity
-      ball.vy = -ball.vy;
-
-      return {
-        hit: true,
-        brick: hitBrick,
-        destroyed: brickDestroyed,
-      };
-    }
-
-    return { hit: false };
-  }
-
-  clearBricks() {
-        this.bricks.forEach((brick) => {
-            if (brick.element && brick.element.parentNode) {
-                brick.element.parentNode.removeChild(brick.element);
-            }
-        });
-        this.bricks = [];
-    }
-
-  reset() {
-    this.bricks.forEach((brick) => {
-      if (brick.element && brick.element.parentNode) {
-        brick.element.parentNode.removeChild(brick.element);
-      }
-    });
-    this.createBricks();
-  }
-
-  areAllBricksDestroyed() {
-    return this.bricks.every(brick => brick.isDestroyed);
-  }
-
-  getRemainingBricksCount() {
-    return this.bricks.filter(brick => !brick.isDestroyed).length;
-  }
-}
+// The obsolete BrickManager class has been removed entirely.

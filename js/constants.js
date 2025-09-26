@@ -36,6 +36,10 @@ const GAME_CONSTANTS = {
     X: 200,
     Y: -200,
   },
+ BALL_DEFAULT_POSITION: {
+    X: 390, // Center of screen - half ball size (800/2 - 20/2)
+    Y: 540, // Above the paddle
+  },
   BALL_SPRITE_POSITION: { x: 2, y: 82 },
 
   // Assets

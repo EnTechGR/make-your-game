@@ -51,9 +51,18 @@ class Paddle {
   }
 
   updatePosition() {
-    this.element.style.left = this.x + "px";
-    this.element.style.top = this.y + "px";
-  }
+    // 1. Use CSS transform: translate() for high-performance updates.
+    // This property only triggers the cheapest 'Composite' step in the
+    // browser's rendering pipeline (GPU-accelerated).
+    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
+    
+    // 2. Add will-change to promote the element to its own rendering layer.
+    // This is a hint to the browser to prepare for animation.
+    if (!this.element.dataset.willChangeSet) {
+        this.element.style.willChange = 'transform';
+        this.element.dataset.willChangeSet = 'true'; // Set a flag to do this only once
+    }
+}
 
   getWidth() {
     return this.spritePositions[this.currentState.toUpperCase()].width;

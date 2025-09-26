@@ -1,13 +1,20 @@
+// js/Ball.js (Updated)
+
 class Ball {
   constructor() {
     this.element = null;
-    // this.x = GAME_CONSTANTS.BALL_DEFAULT_POSITION.X;
-    // this.y = GAME_CONSTANTS.BALL_DEFAULT_POSITION.Y;
+    
+    // FIX: Initialize position properties first (CRITICAL)
+    this.x = GAME_CONSTANTS.BALL_DEFAULT_POSITION.X;
+    this.y = GAME_CONSTANTS.BALL_DEFAULT_POSITION.Y;
+    
+    // Initialize velocity properties
     this.vx =
       Math.random() > 0.5
         ? GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.X
         : -GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.X;
     this.vy = GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.Y;
+        
     this.size = GAME_CONSTANTS.BALL_SIZE;
     this.gameScreenWidth = GAME_CONSTANTS.SCREEN_WIDTH;
     this.gameScreenHeight = GAME_CONSTANTS.SCREEN_HEIGHT;
@@ -30,6 +37,9 @@ class Ball {
     this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;
     this.element.style.backgroundRepeat = "no-repeat";
     this.element.style.imageRendering = "pixelated";
+    
+    // PERFORMANCE: Hint to the browser that this element will be transforming
+    this.element.style.willChange = 'transform'; 
 
     const sprite = GAME_CONSTANTS.BALL_SPRITE_POSITION;
     this.element.style.backgroundPosition = `-${sprite.x}px -${sprite.y}px`;
@@ -40,9 +50,11 @@ class Ball {
     this.updatePosition();
   }
 
+  /**
+   * CRITICAL PERFORMANCE CHANGE: Use CSS transform for GPU-accelerated movement.
+   */
   updatePosition() {
-    this.element.style.left = this.x + "px";
-    this.element.style.top = this.y + "px";
+    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
   }
 
   update(deltaTime) {
@@ -104,8 +116,8 @@ class Ball {
     if (paddle) {
       this.positionOnPaddle(paddle);
     } else {
-      // this.x = GAME_CONSTANTS.BALL_DEFAULT_POSITION.X;
-      // this.y = GAME_CONSTANTS.BALL_DEFAULT_POSITION.Y;
+      this.x = GAME_CONSTANTS.BALL_DEFAULT_POSITION.X;
+      this.y = GAME_CONSTANTS.BALL_DEFAULT_POSITION.Y;
       this.updatePosition();
     }
   }
