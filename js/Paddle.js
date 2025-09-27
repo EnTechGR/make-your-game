@@ -25,6 +25,7 @@ class Paddle {
 
     // Set positioning
     this.element.style.position = "absolute";
+    this.element.style.zIndex = "100";
 
     // Set up sprite background
     this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;

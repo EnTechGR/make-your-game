@@ -1,5 +1,13 @@
 // Game Constants
 const GAME_CONSTANTS = {
+
+   BACKGROUNDS: {
+        1: 'assets/images/background_level1.jpg',
+        2: 'assets/images/background_level2.jpg',
+        3: 'assets/images/background_level3.png',
+        4: 'assets/images/background_level4.png',
+        5: 'assets/images/background_level5.png',
+    },
   // Game Screen
   SCREEN_WIDTH: 800,
   SCREEN_HEIGHT: 600,
@@ -44,7 +52,7 @@ const GAME_CONSTANTS = {
 
   // Assets
   ASSETS: {
-    SPRITE_SHEET: "assets/BasicArkanoidPack.png",
+    SPRITE_SHEET: "assets/images/BasicArkanoidPack.png",
   },
 
   // Game Loop

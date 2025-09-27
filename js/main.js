@@ -8,7 +8,7 @@ let gameState;
 let menu;
 let levelManager;
 let scoreManager;
-
+let gameBackgroundElement; 
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
 //let activeBricks = []; // Array to hold only the bricks currently in play
@@ -211,11 +211,28 @@ function levelComplete() {
 
                 // Use the new LevelManager.generateLevel method
                 levelManager.generateLevel(levelManager.currentLevel); // No longer need to store return value
+                updateLevelBackground(levelManager.getCurrentLevel());
                 
                 scoreManager.startLevel();
                 gameState.setState("playing");
                 showScreen('gameScreen');
             };
+        }
+    }
+}
+
+/**
+ * Helper function to change the game background image.
+ * @param {number} level The current level number.
+ */
+function updateLevelBackground(level) {
+    if (gameBackgroundElement && levelManager) {
+        const backgroundPath = levelManager.getBackgroundPath(level);
+        if (backgroundPath) {
+            gameBackgroundElement.style.backgroundImage = `url(${backgroundPath})`;
+        } else {
+            // Fallback for levels without defined backgrounds
+            gameBackgroundElement.style.backgroundImage = 'none'; 
         }
     }
 }
@@ -250,6 +267,7 @@ window.addEventListener("load", () => {
     totalScoreElement = document.getElementById('totalScore');
     nextLevelNumberElement = document.getElementById('nextLevelNumber');
     nextLevelBtn = document.getElementById('nextLevelBtn');
+    gameBackgroundElement = document.getElementById('gameBackground');
 
     // Initialize event listeners
     const playBtn = document.getElementById('playBtn');
@@ -293,7 +311,8 @@ function startGame() {
         paddle = new Paddle();
         ball = new Ball();
         levelManager = new LevelManager();
-        
+        updateLevelBackground(levelManager.getCurrentLevel());
+
         // Initialize BrickPool (Max bricks: 8 rows * 10 columns * 2 for safety)
         const MAX_BRICKS_IN_POOL = 8 * 10 * 2;
         brickPool = new BrickPool(gameScreen, MAX_BRICKS_IN_POOL);

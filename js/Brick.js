@@ -27,6 +27,7 @@ class Brick {
     this.element = document.createElement("div");
     this.element.className = "brick";
     this.element.style.position = "absolute";
+    this.element.style.zIndex = "10";
     this.element.style.width = this.width + "px";
     this.element.style.height = this.height + "px";
     this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;
