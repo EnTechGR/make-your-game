@@ -185,17 +185,19 @@ function levelComplete() {
     } else {
         // Pause the game and show level completion screen
         gameState.setState("levelComplete");
+        // 2. Get level completion data *BEFORE* stopping the timer
+        // This ensures the final time is captured for the report
+        const completionData = levelManager.getLevelCompletionData(scoreManager); 
+        
+        // 3. STOP the timer only after reading the final time
         scoreManager.stopTimeUpdate();
         
-        // Get level completion data
-        const completionData = levelManager.getLevelCompletionData(scoreManager);
-        
-        // Update the level completion screen (DOM writes outside game loop)
+        // 4. Update the level completion screen (DOM writes outside game loop)
         if (levelNumberElement) levelNumberElement.textContent = completionData.level;
-        if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent;
-        if (levelScoreElement) levelScoreElement.textContent = completionData.score;
-        if (timeBonusElement) timeBonusElement.textContent = completionData.timeBonus;
-        if (totalScoreElement) totalScoreElement.textContent = completionData.totalScore;
+        if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent + ' seconds'; // Add units for clarity
+        if (levelScoreElement) levelScoreElement.textContent = completionData.score + ' points';
+        if (timeBonusElement) timeBonusElement.textContent = completionData.timeBonus + ' points';
+        if (totalScoreElement) totalScoreElement.textContent = completionData.totalScore + ' points';
         if (nextLevelNumberElement) nextLevelNumberElement.textContent = completionData.nextLevel;
 
         showScreen('levelComplete');
