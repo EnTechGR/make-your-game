@@ -11,7 +11,7 @@ let scoreManager;
 
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
-let activeBricks = []; // Array to hold only the bricks currently in play
+//let activeBricks = []; // Array to hold only the bricks currently in play
 
 let levelNumberElement;
 let levelTimeElement;
@@ -31,7 +31,7 @@ let timeAccumulator = 0;
 
 
 function gameLoop(currentTime) {
-    // 1. Schedule next frame UNCONDITIONALLY (Ensures smooth unpausing)
+    // 1. Schedule next frame UNCONDITIONALLY
     requestAnimationFrame(gameLoop);
 
     // 2. Calculate elapsed time since last frame
@@ -57,34 +57,44 @@ function gameLoop(currentTime) {
     if (gameState.isPlaying()) {
         timeAccumulator += cappedDeltaTime;
         
-        // Define the fixed physics step (e.g., 16.67ms for 60Hz logic)
+        // Define the fixed physics step
         const fixedStep = GAME_CONSTANTS.FRAME_TIME;
-
-        scoreManager.render();
 
         // Run physics/logic updates in fixed steps
         while (timeAccumulator >= fixedStep) {
             updateGame(fixedStep); // Pass the FIXED step size to game logic
             timeAccumulator -= fixedStep;
         }
-
-        // 5. FPS monitoring (tracks the actual render FPS)
-        frameCount++;
-        if (frameCount % GAME_CONSTANTS.FPS_LOG_INTERVAL === 0) {
-            // Use the actual deltaTime for measurement over the interval
-            const currentFPS = Math.round(1000 / deltaTime); 
-            fps = currentFPS;
-            
-            if (currentFPS < GAME_CONSTANTS.MIN_ACCEPTABLE_FPS) {
-                console.warn(`FPS Drop Detected: ${currentFPS} FPS at ${new Date().toISOString()}`);
-            }
-        }
     } else if (gameState.isPaused()) {
         // CRITICAL PAUSE FIX: Clear accumulator to prevent game logic from "catching up" on unpause
         timeAccumulator = 0; 
     }
+
+    // --- NEW: Rendering Step (Runs once per requestAnimationFrame call) ---
+    if (gameState.isPlaying() || gameState.isPaused()) {
+        renderVisuals();
+    }
+    
+    // 5. FPS monitoring (tracks the actual render FPS)
+    frameCount++;
+    if (frameCount % GAME_CONSTANTS.FPS_LOG_INTERVAL === 0) {
+        const currentFPS = Math.round(1000 / deltaTime); 
+        fps = currentFPS;
+        
+        if (currentFPS < GAME_CONSTANTS.MIN_ACCEPTABLE_FPS) {
+            //console.warn(`FPS Drop Detected: ${currentFPS} FPS at ${new Date().toISOString()}`);
+        }
+    }
 }
 
+/**
+ * NEW FUNCTION: Handles all DOM/visual updates once per RAF call.
+ * This separates costly visual operations from the physics loop.
+ */
+function renderVisuals() {
+    // This is the only place scoreManager.render() is called now.
+    scoreManager.render(); 
+}
 
 function updateGame(deltaTime) {
     // deltaTime is the fixed step (e.g., 16.67ms)
@@ -96,12 +106,15 @@ function updateGame(deltaTime) {
     let hitBrick = null;
     let brickDestroyed = false;
 
+    // --- NEW: Use the authoritative O(1) list from the pool ---
+    const activeBricksList = brickPool.getActiveBricks(); 
+
     // Iterate through activeBricks for collision checks
-    for (let i = 0; i < activeBricks.length; i++) {
-        const brick = activeBricks[i];
+    for (let i = 0; i < activeBricksList.length; i++) {
+        const brick = activeBricksList[i];
         if (brick.checkCollision(ball)) {
             hitBrick = brick;
-            brickDestroyed = hitBrick.hit();
+            brickDestroyed = hitBrick.hit(); // hit() sets brick.isDestroyed = true
             break; // Only process one collision per fixed step
         }
     }
@@ -111,13 +124,14 @@ function updateGame(deltaTime) {
         ball.vy = -ball.vy;
         
         if (brickDestroyed) {
-            // Remove the destroyed brick from the currently active array (not the pool)
-            // This is efficient because activeBricks is usually small.
-            activeBricks.splice(activeBricks.indexOf(hitBrick), 1);
+            // CRITICAL FIX: Return the brick to the pool manager.
+            // The pool manager (BrickPool.js) is responsible for O(1) array removal.
+            brickPool.returnBrick(hitBrick); 
         }
         
         // Check for level completion
-        if (activeBricks.length === 0) {
+        // Check the length of the *pool's* internal active list
+        if (activeBricksList.length === 0) {
             levelComplete();
         }
     }
@@ -133,14 +147,14 @@ function pauseGame() {
     scoreManager.pause();
     timeAccumulator = 0; // Ensure accumulator is zeroed
     menu.show("pause");
-    console.log("Game paused");
+    //console.log("Game paused");
 }
 
 function resumeGame() {
     gameState.setState("playing");
     scoreManager.resume();
     menu.hide();
-    console.log("Game resumed");
+    //console.log("Game resumed");
 }
 
 function loseLife() {
@@ -149,18 +163,18 @@ function loseLife() {
         scoreManager.stopTimeUpdate();
         gameState.setState("gameOver");
         menu.show("gameOver");
-        console.log("Game over - no lives remaining");
+        //console.log("Game over - no lives remaining");
     } else {
         // Reset ball position but keep playing
         ball.reset(paddle);
-        console.log(`Life lost - ${scoreManager.lives} lives remaining`);
+        //console.log(`Life lost - ${scoreManager.lives} lives remaining`);
     }
 }
 
 function gameOver() {
     gameState.setState("gameOver");
     menu.show("gameOver");
-    console.log("Game over - ball out of bounds");
+    //console.log("Game over - ball out of bounds");
 }
 
 function levelComplete() {
@@ -176,7 +190,7 @@ function levelComplete() {
         // Get level completion data
         const completionData = levelManager.getLevelCompletionData(scoreManager);
         
-        // Update the level completion screen
+        // Update the level completion screen (DOM writes outside game loop)
         if (levelNumberElement) levelNumberElement.textContent = completionData.level;
         if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent;
         if (levelScoreElement) levelScoreElement.textContent = completionData.score;
@@ -194,7 +208,7 @@ function levelComplete() {
                 ball.reset(paddle);
 
                 // Use the new LevelManager.generateLevel method
-                activeBricks = levelManager.generateLevel(levelManager.currentLevel); 
+                levelManager.generateLevel(levelManager.currentLevel); // No longer need to store return value
                 
                 scoreManager.startLevel();
                 gameState.setState("playing");
@@ -203,6 +217,7 @@ function levelComplete() {
         }
     }
 }
+
 
 function restartGame() {
     // Reset all game objects
@@ -214,16 +229,16 @@ function restartGame() {
     scoreManager.reset();
 
     // Use the new LevelManager.generateLevel method
-    activeBricks = levelManager.generateLevel(levelManager.currentLevel); 
+    levelManager.generateLevel(levelManager.getCurrentLevel()); // No longer need to store return value
     
     scoreManager.startLevel();
     gameState.setState("playing");
     menu.hide();
-    console.log("Game restarted from level 1");
+    //console.log("Game restarted from level 1");
 }
 
 window.addEventListener("load", () => {
-    console.log("Arkanoid Game - DOM-based version loaded");
+    //.log("Arkanoid Game - DOM-based version loaded");
 
     // Cache DOM references for level complete screen
     levelNumberElement = document.getElementById('levelNumber');
@@ -244,7 +259,7 @@ window.addEventListener("load", () => {
         instructionsBtn.addEventListener('click', showInstructions);
         closeBtn.addEventListener('click', hideInstructions);
     } else {
-        console.error("Required UI elements not found!");
+        //console.error("Required UI elements not found!");
         return;
     }
 
@@ -304,13 +319,13 @@ function startGame() {
         timeAccumulator = 0;
         
         // Generate bricks
-        activeBricks = levelManager.generateLevel(levelManager.getCurrentLevel());
+        levelManager.generateLevel(levelManager.getCurrentLevel()); // No longer assign to global activeBricks
 
         // Start game after bricks are set up
         scoreManager.startLevel();
         gameState.setState("playing");
         requestAnimationFrame(gameLoop);
-        console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
+        //console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
 
     } catch (error) {
         console.error("Failed to initialize game:", error);

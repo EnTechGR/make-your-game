@@ -10,6 +10,9 @@ class Paddle {
     this.x = GAME_CONSTANTS.PADDLE_DEFAULT_POSITION.X;
     this.y = GAME_CONSTANTS.PADDLE_DEFAULT_POSITION.Y;
     this.speed = GAME_CONSTANTS.PADDLE_SPEEDS.DEFAULT;
+    this.bounds = {
+      left: 0, right: 0, top: 0, bottom: 0,
+    };
 
     this.createPaddleElement();
     this.updateSize();
@@ -92,14 +95,17 @@ class Paddle {
     this.gameScreenWidth = width;
   }
 
+  
+
   getBounds() {
-    return {
-      left: this.x,
-      right: this.x + this.getWidth(),
-      top: this.y,
-      bottom: this.y + this.getHeight(),
-    };
-  }
+    // OPTIMIZATION: Update the pre-allocated object instead of creating a new one
+    this.bounds.left = this.x;
+    this.bounds.right = this.x + this.getWidth(); 
+    this.bounds.top = this.y;
+    this.bounds.bottom = this.y + this.getHeight();
+    
+    return this.bounds;
+}
 
   getCenterX() {
     return this.x + this.getWidth() / 2;

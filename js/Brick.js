@@ -13,6 +13,12 @@ class Brick {
     // Note: colorIndex 1 is the first *breakable* brick, corresponding to array index 0.
     this.sprite = GAME_CONSTANTS.BRICK_COLORS[colorIndex - 1].sprite; 
     this.isDestroyed = false;
+    this.bounds = {
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+    };
 
     this.createBrickElement();
   }
@@ -70,12 +76,13 @@ class Brick {
   }
 
   getBounds() {
-    return {
-      left: this.x,
-      right: this.x + this.width,
-      top: this.y,
-      bottom: this.y + this.height,
-    };
+    this.bounds.left = this.x;
+    this.bounds.right = this.x + this.width;
+    this.bounds.top = this.y;
+    this.bounds.bottom = this.y + this.height;
+
+    // Return the pre-allocated object
+    return this.bounds; 
   }
 
   /**

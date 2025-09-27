@@ -21,11 +21,11 @@ class ImageLoader {
             this.spriteSheet = new Image();
             this.spriteSheet.onload = () => {
                 this.isLoaded = true;
-                console.log('Sprite sheet loaded successfully.');
+                //console.log('Sprite sheet loaded successfully.');
                 resolve();
             };
             this.spriteSheet.onerror = () => {
-                console.error(`Failed to load sprite sheet: ${url}`);
+                //console.error(`Failed to load sprite sheet: ${url}`);
                 reject(new Error(`Failed to load image at ${url}`));
             };
             this.spriteSheet.src = url;

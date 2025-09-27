@@ -18,6 +18,7 @@ class Ball {
     this.size = GAME_CONSTANTS.BALL_SIZE;
     this.gameScreenWidth = GAME_CONSTANTS.SCREEN_WIDTH;
     this.gameScreenHeight = GAME_CONSTANTS.SCREEN_HEIGHT;
+    this.bounds = { left: 0, right: 0, top: 0, bottom: 0 };
 
     this.createBallElement();
   }
@@ -44,8 +45,8 @@ class Ball {
     const sprite = GAME_CONSTANTS.BALL_SPRITE_POSITION;
     this.element.style.backgroundPosition = `-${sprite.x}px -${sprite.y}px`;
 
-    console.log("Ball created at position:", this.x, this.y);
-    console.log("Ball sprite position:", sprite);
+    //console.log("Ball created at position:", this.x, this.y);
+    //console.log("Ball sprite position:", sprite);
 
     this.updatePosition();
   }
@@ -123,12 +124,13 @@ class Ball {
   }
 
   getBounds() {
-    return {
-      left: this.x,
-      right: this.x + this.size,
-      top: this.y,
-      bottom: this.y + this.size,
-    };
+    // CRITICAL FIX: Update the existing object (no new object creation!)
+    this.bounds.left = this.x;
+    this.bounds.right = this.x + this.size;
+    this.bounds.top = this.y;
+    this.bounds.bottom = this.y + this.size;
+        
+    return this.bounds;
   }
 
   isOutOfBounds() {

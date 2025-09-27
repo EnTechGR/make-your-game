@@ -1,4 +1,4 @@
-// js/BrickPool.js
+// js/BrickPool.js (OPTIMIZED)
 
 class BrickPool {
     /**
@@ -6,65 +6,83 @@ class BrickPool {
      * @param {number} maxBricks The maximum number of bricks to pre-create.
      */
     constructor(gameScreen, maxBricks) {
-        this.pool = [];
+        this.freePool = []; // Stores available (isDestroyed = true) bricks
+        this.activePool = []; // Stores currently active (isDestroyed = false) bricks
+        
         this.gameScreen = gameScreen;
         this.maxBricks = maxBricks;
-        this.initializePool();
+        
+        this.initializePool(); 
     }
+
+    // initializePool, getBrick, and resetPool methods remain the same (they are already O(1) or run only on load/reset).
 
     initializePool() {
-        console.log(`Pre-creating ${this.maxBricks} brick elements for the pool.`);
-        // Pre-create ALL brick elements.
+        //console.log(`Pre-creating ${this.maxBricks} brick elements for the pool.`);
+        
         for (let i = 0; i < this.maxBricks; i++) {
-            // We pass dummy initial positions and colorIndex, as they will be reset by reuse().
             const brick = new Brick(0, 0, 1); 
-            // Add the element to the DOM immediately
             this.gameScreen.appendChild(brick.element);
-            // Hide the brick and mark it as reusable/inactive
             brick.isDestroyed = true;
             brick.hide(); 
-            this.pool.push(brick);
+            this.freePool.push(brick);
         }
+        this.activePool.length = 0; 
     }
 
-    /**
-     * Retrieves an inactive brick from the pool to be used in the current level.
-     * @returns {Brick} The reusable brick object.
-     */
     getBrick() {
-        // Find the first available (isDestroyed === true) brick in the pool
-        const availableBrick = this.pool.find(brick => brick.isDestroyed);
+        const availableBrick = this.freePool.pop(); 
         
         if (availableBrick) {
-            // Found one! Reset its "destroyed" flag and return it.
-            availableBrick.isDestroyed = false;
+            this.activePool.push(availableBrick);
+            availableBrick.isDestroyed = false; 
             return availableBrick;
         }
 
-        // Fallback: If the pool is empty, create a new brick. 
-        // This should be rare if maxBricks is calculated correctly.
-        console.warn("Brick pool is depleted! Creating a new brick dynamically. Consider increasing MAX_BRICKS_IN_LEVEL.");
-        const newBrick = new Brick(0, 0, 1);
-        this.gameScreen.appendChild(newBrick.element);
-        this.pool.push(newBrick);
-        return newBrick;
+        //console.error("Brick pool is depleted! Cannot create a new brick dynamically. Increase MAX_BRICKS_IN_LEVEL.");
+        return null; 
     }
 
     /**
-     * Resets all bricks in the pool, marking them as available for the next level.
+     * CRITICAL PERFORMANCE FIX: Uses O(1) Swap-and-Pop technique to remove the brick
+     * from the activePool, eliminating frame-dropping O(N) array shifts.
+     * @param {Brick} brick The brick object to return to the pool.
      */
+    returnBrick(brick) {
+        // 1. Visually hide the brick element
+        brick.hide(); 
+        
+        // 2. Mark as available
+        brick.isDestroyed = true; 
+
+        // Find and remove the brick from the active list
+        const index = this.activePool.indexOf(brick); // Still O(N) lookup
+        
+        if (index > -1) {
+            // Check if the brick is the last element (already O(1))
+            if (index === this.activePool.length - 1) {
+                this.activePool.pop();
+            } else {
+                // O(1) Swap-and-Pop: Replace the element at 'index' with the last element
+                this.activePool[index] = this.activePool[this.activePool.length - 1];
+                this.activePool.pop(); // Remove the now-duplicate last element
+            }
+        }
+        
+        // 4. Add the brick back to the free list stack (O(1))
+        this.freePool.push(brick);
+    }
+    
     resetPool() {
-        this.pool.forEach(brick => {
-            brick.hide(); // Hide the element visually
-            brick.isDestroyed = true; // Mark as available
-        });
+        while (this.activePool.length > 0) {
+            const brick = this.activePool.pop();
+            brick.hide();
+            brick.isDestroyed = true;
+            this.freePool.push(brick);
+        }
     }
 
-    /**
-     * Returns a list of all currently active (not destroyed) bricks.
-     * @returns {Brick[]}
-     */
     getActiveBricks() {
-        return this.pool.filter(brick => !brick.isDestroyed);
+        return this.activePool;
     }
 }

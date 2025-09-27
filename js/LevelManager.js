@@ -94,7 +94,7 @@ class LevelManager {
      */
     generateLevel(level) {
         if (!this.brickPool) {
-            console.error("BrickPool is not set. Cannot generate level.");
+            //console.error("BrickPool is not set. Cannot generate level.");
             return [];
         }
 
