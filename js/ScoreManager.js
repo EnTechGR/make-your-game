@@ -93,19 +93,54 @@ class ScoreManager {
         const currentPausedTime = this.pauseStartTime ? (now - this.pauseStartTime) : 0;
         return (totalTime - this.pausedTime - currentPausedTime) / 1000;
     }
+
+     /**
+     * Converts total seconds into the 'MM:SS' format for API submission and display.
+     * @param {number} totalSeconds The total elapsed time in seconds.
+     * @returns {string} Time formatted as "MM:SS".
+     */
+    _formatTime(totalSeconds) {
+        if (totalSeconds < 0) totalSeconds = 0;
+        
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = Math.floor(totalSeconds % 60);
+        
+        // Pad with leading zeros (e.g., 5 becomes 05)
+        const paddedMinutes = String(minutes).padStart(2, '0');
+        const paddedSeconds = String(seconds).padStart(2, '0');
+        
+        return `${paddedMinutes}:${paddedSeconds}`;
+    }
+
+    /**
+     * Returns the current elapsed time formatted for the Scoreboard API.
+     * This is the method main.js will call before submitting the score.
+     * @returns {string} Time formatted as "MM:SS".
+     */
+    getTimeForSubmission() {
+        const totalSeconds = this.getElapsedTime();
+        return this._formatTime(totalSeconds);
+    }
     
     updateScoreDisplay() {
         this.scoreElement.textContent = `Score: ${this.score}`;
         this.livesElement.textContent = `Lives: ${this.lives}`;
     }
 
+    // js/ScoreManager.js (Updated updateTimeDisplay method)
+
     updateTimeDisplay() {
+        const elapsedSeconds = this.getElapsedTime();
+        
         if (this.startTime) {
-            const elapsed = this.getElapsedTime().toFixed(1);
-            this.timeElement.textContent = `Time: ${elapsed}s`;
+            // Display seconds with one decimal point for a smooth in-game timer look
+            // OR use _formatTime for cleaner MM:SS:
+            const formattedTime = this._formatTime(elapsedSeconds);
+            this.timeElement.textContent = `Time: ${formattedTime}`;
         } else {
-            // When stopped, display the calculated time or 0.0s
-            this.timeElement.textContent = `Time: ${this.getElapsedTime().toFixed(1)}s`;
+            // When stopped, display the calculated time or 00:00
+            const formattedTime = this._formatTime(elapsedSeconds);
+            this.timeElement.textContent = `Time: ${formattedTime}`;
         }
     }
     
@@ -136,10 +171,13 @@ class ScoreManager {
         this.updateTimeDisplay(); // Display 0.0s after reset
     }
 
+    // js/ScoreManager.js (Updated calculateTimeBonus method)
+
     calculateTimeBonus() {
         if (!this.startTime) return 0;
-        const timeTaken = this.getElapsedTime();
+        const timeTaken = this.getElapsedTime(); // This is in seconds
         
+        // Time bonus logic remains the same (just ensuring context is seconds)
         if (timeTaken <= 100) {
             this.timeBonus = Math.max(1000 - Math.floor(timeTaken * 10), 100);
         } else {

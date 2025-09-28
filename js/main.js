@@ -8,7 +8,16 @@ let gameState;
 let menu;
 let levelManager;
 let scoreManager;
-let gameBackgroundElement; 
+let gameBackgroundElement;
+
+// NEW: API and Scoreboard UI elements
+let apiService; // Assuming APIService.js defines a class or provides an object
+let scoreboardScreen; 
+let playerName; // To store the name entered by the user
+let scoreboardTableBody;
+let scoreboardPagination;
+let scoreboardMessage;
+
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
 //let activeBricks = []; // Array to hold only the bricks currently in play
@@ -158,17 +167,14 @@ function resumeGame() {
 }
 
 function loseLife() {
-    const gameOver = scoreManager.loseLife();
-    if (gameOver) {
-        scoreManager.stopTimeUpdate();
-        gameState.setState("gameOver");
-        menu.show("gameOver");
-        //console.log("Game over - no lives remaining");
-    } else {
-        // Reset ball position but keep playing
-        ball.reset(paddle);
-        //console.log(`Life lost - ${scoreManager.lives} lives remaining`);
-    }
+    const gameOver = scoreManager.loseLife();
+    if (gameOver) {
+        // REPLACE: scoreManager.stopTimeUpdate(); gameState.setState("gameOver"); menu.show("gameOver");
+        // NEW: Use centralized endGame logic
+        endGame(false); 
+    } else {
+        ball.reset(paddle);
+    }
 }
 
 function gameOver() {
@@ -179,9 +185,7 @@ function gameOver() {
 
 function levelComplete() {
     if (levelManager.isLastLevel()) {
-        const finalScore = scoreManager.getFinalScore();
-        gameState.setState("gameComplete");
-        menu.show("gameComplete", finalScore);
+        endGame(true);
     } else {
         // Pause the game and show level completion screen
         gameState.setState("levelComplete");
@@ -273,6 +277,12 @@ window.addEventListener("load", () => {
     const playBtn = document.getElementById('playBtn');
     const instructionsBtn = document.getElementById('instructionsBtn');
     const closeBtn = document.querySelector('.close'); 
+
+    scoreboardScreen = document.getElementById('scoreboardScreen'); // Must be added to index.html
+    scoreboardTableBody = document.getElementById('scoreboardTableBody');
+    scoreboardPagination = document.getElementById('scoreboardPagination');
+    scoreboardMessage = document.getElementById('scoreboardMessage');
+    apiService = new APIService('http://localhost:8080'); 
 
     if (playBtn && instructionsBtn && closeBtn) {
         playBtn.addEventListener('click', startGame);
@@ -376,4 +386,116 @@ function showInstructions() {
 
 function hideInstructions() {
     document.getElementById('instructionsModal').style.display = 'none';
+}
+
+/**
+ * Central function to handle game end (win or lose).
+ * This manages score submission and displaying the final scoreboard.
+ * @param {boolean} didWin - True if the player won all levels.
+ */
+function endGame(didWin) {
+    // 1. CAPTURE FINAL DATA FIRST, while the timer is still "running"
+    const finalScore = scoreManager.getFinalScore();
+    const finalTime = scoreManager.getTimeForSubmission(); // MM:SS format
+    
+    // 2. NOW STOP THE TIMER
+    scoreManager.stopTimeUpdate(); 
+    gameState.setState("postGame");
+    
+    // 3. Request player's name
+    playerName = window.prompt("Game Over! Please enter your name for the scoreboard:", "");
+    if (!playerName || playerName.trim() === "") {
+        playerName = "Anonymous";
+    }
+    playerName = playerName.trim().substring(0, 15);
+
+    // 4. Submit score and then show scoreboard
+    apiService.submitScore(playerName, finalScore, finalTime)
+        .then(response => {
+            // response contains { rank, topPercent }
+            return showScoreboard(response.rank, response.topPercent, 1);
+        })
+        .catch(error => {
+            console.error("Failed to submit score or load scoreboard:", error);
+            // Fallback: Show home screen if API fails
+            returnToHome();
+        });
+}
+
+// js/main.js (NEW FUNCTION)
+
+/**
+ * Fetches and displays a page of the scoreboard.
+ * @param {number} playerRank - The rank of the score just submitted (if called post-game).
+ * @param {string} playerPercent - The percentile message (e.g., "6.0").
+ * @param {number} page - The page number to fetch.
+ */
+async function showScoreboard(playerRank, playerPercent, page) {
+    showScreen('scoreboardScreen');
+    
+    try {
+        const data = await apiService.getScores(page);
+        
+        // --- 1. Display Personal Message ---
+        scoreboardMessage.innerHTML = `
+            Congrats ${playerName || 'Player'}! 
+            You are in the **top ${playerPercent}%**, 
+            on the **${playerRank}${getRankSuffix(playerRank)}** position.
+        `;
+
+        // --- 2. Render Score Table ---
+        scoreboardTableBody.innerHTML = ''; // Clear previous entries
+        data.scores.forEach(entry => {
+            const row = scoreboardTableBody.insertRow();
+            row.innerHTML = `
+                <td>${entry.rank}${getRankSuffix(entry.rank)}</td>
+                <td>${entry.name}</td>
+                <td>${entry.score}</td>
+                <td>${entry.time}</td>
+            `;
+            // Highlight the current player's score
+            if (entry.name === playerName && entry.rank === playerRank) {
+                 row.style.fontWeight = 'bold';
+                 row.style.backgroundColor = 'rgba(76, 175, 80, 0.3)'; // Highlight color
+            }
+        });
+
+        // --- 3. Render Pagination Controls ---
+        scoreboardPagination.innerHTML = `
+            <button onclick="changeScoreboardPage(-1)" ${data.currentPage <= 1 ? 'disabled' : ''}>&lt;-</button>
+            Page ${data.currentPage}/${data.totalPages}
+            <button onclick="changeScoreboardPage(1)" ${data.currentPage >= data.totalPages ? 'disabled' : ''}>-&gt;</button>
+            <button onclick="returnToHome()">Return to Home</button>
+        `;
+
+    } catch (error) {
+        console.error("Failed to fetch scoreboard:", error);
+        scoreboardTableBody.innerHTML = `<tr><td colspan="4">Error loading scores: ${error.message}</td></tr>`;
+        scoreboardMessage.textContent = "Could not connect to the Scoreboard API.";
+    }
+    
+    // Helper for rank suffix (1st, 2nd, 3rd, 4th, etc.)
+    function getRankSuffix(rank) {
+        if (rank > 3 && rank < 21) return 'th'; 
+        switch (rank % 10) {
+            case 1: return 'st';
+            case 2: return 'nd';
+            case 3: return 'rd';
+            default: return 'th';
+        }
+    }
+}
+
+// js/main.js (NEW FUNCTION)
+
+/**
+ * Changes the scoreboard page and reloads the display.
+ * @param {number} direction - 1 for next page, -1 for previous page.
+ */
+let currentPage = 1;
+
+function changeScoreboardPage(direction) {
+    currentPage += direction;
+    // We pass null for rank/percent because we only care about pagination, not the player's personal score message.
+    showScoreboard(null, null, currentPage);
 }
