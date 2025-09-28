@@ -15,15 +15,6 @@ let scoreboardScreen;
 
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
-//let activeBricks = []; // Array to hold only the bricks currently in play
-
-let levelNumberElement;
-let levelTimeElement;
-let levelScoreElement;
-let timeBonusElement;
-let totalScoreElement;
-let nextLevelNumberElement;
-let nextLevelBtn;
 
 // Game Loop and Performance Variables
 let lastTime = 0;
@@ -182,58 +173,37 @@ function levelComplete() {
     if (levelManager.isLastLevel()) {
         endGame(true);
     } else {
-        // Pause the game and show level completion screen
+        // Pause the game
         gameState.setState("levelComplete");
-        // 2. Get level completion data *BEFORE* stopping the timer
-        // This ensures the final time is captured for the report
+        
+        // 1. Get level completion data *BEFORE* stopping the timer
         const completionData = levelManager.getLevelCompletionData(scoreManager); 
         
-        // 3. STOP the timer only after reading the final time
+        // 2. STOP the timer only after reading the final time
         scoreManager.stopTimeUpdate();
         
-        // 4. Update the level completion screen (DOM writes outside game loop)
-        if (levelNumberElement) levelNumberElement.textContent = completionData.level;
-        if (levelTimeElement) levelTimeElement.textContent = completionData.timeSpent + ' seconds'; // Add units for clarity
-        if (levelScoreElement) levelScoreElement.textContent = completionData.score + ' points';
-        if (timeBonusElement) timeBonusElement.textContent = completionData.timeBonus + ' points';
-        if (totalScoreElement) totalScoreElement.textContent = completionData.totalScore + ' points';
-        if (nextLevelNumberElement) nextLevelNumberElement.textContent = completionData.nextLevel;
-
-        showScreen('levelComplete');
-
-        // Add event listener for the next level button
-        if (nextLevelBtn) {
-            nextLevelBtn.onclick = () => {
-                levelManager.nextLevel();
-                levelManager.updateGameSpeed(ball, paddle);
-                ball.reset(paddle);
-
-                // Use the new LevelManager.generateLevel method
-                levelManager.generateLevel(levelManager.currentLevel); // No longer need to store return value
-                updateLevelBackground(levelManager.getCurrentLevel());
-                
-                scoreManager.startLevel();
-                gameState.setState("playing");
-                showScreen('gameScreen');
-            };
-        }
+        // 3. Delegate UI update and 'Next Level' button setup to UIManager
+        UIManager.updateLevelComplete(completionData, nextLevelClicked);
     }
 }
 
 /**
- * Helper function to change the game background image.
- * @param {number} level The current level number.
+ * Handles the logic when the 'Next Level' button is clicked.
  */
-function updateLevelBackground(level) {
-    if (gameBackgroundElement && levelManager) {
-        const backgroundPath = levelManager.getBackgroundPath(level);
-        if (backgroundPath) {
-            gameBackgroundElement.style.backgroundImage = `url(${backgroundPath})`;
-        } else {
-            // Fallback for levels without defined backgrounds
-            gameBackgroundElement.style.backgroundImage = 'none'; 
-        }
-    }
+function nextLevelClicked() {
+    levelManager.nextLevel();
+    levelManager.updateGameSpeed(ball, paddle);
+    ball.reset(paddle);
+
+    // Use the new LevelManager.generateLevel method
+    levelManager.generateLevel(levelManager.currentLevel); 
+    
+    // Delegate background update to UIManager
+    UIManager.updateGameBackground(levelManager.getBackgroundPath(levelManager.getCurrentLevel()));
+    
+    scoreManager.startLevel();
+    gameState.setState("playing");
+    UIManager.showScreen('gameScreen');
 }
 
 
@@ -256,48 +226,14 @@ function restartGame() {
 }
 
 window.addEventListener("load", () => {
-    //.log("Arkanoid Game - DOM-based version loaded");
-
-    // Cache DOM references for level complete screen
-    levelNumberElement = document.getElementById('levelNumber');
-    levelTimeElement = document.getElementById('levelTime');
-    levelScoreElement = document.getElementById('levelScore');
-    timeBonusElement = document.getElementById('timeBonus');
-    totalScoreElement = document.getElementById('totalScore');
-    nextLevelNumberElement = document.getElementById('nextLevelNumber');
-    nextLevelBtn = document.getElementById('nextLevelBtn');
-    gameBackgroundElement = document.getElementById('gameBackground');
-
-    // Initialize event listeners
-    const playBtn = document.getElementById('playBtn');
-    const instructionsBtn = document.getElementById('instructionsBtn');
-    const closeBtn = document.querySelector('.close'); 
-
     // Initialize API Service
     apiService = new APIService('http://localhost:8080'); 
 
-    // NEW: Initialize ScoreboardUI module
-    const scoreboardTableBody = document.getElementById('scoreboardTableBody');
-    const scoreboardPagination = document.getElementById('scoreboardPagination');
-    const scoreboardMessage = document.getElementById('scoreboardMessage');
+    // Initialize UIManager and give it the API and the global callbacks
+    UIManager.setCallbacks(startGame, returnToHome);
+    UIManager.init(apiService, playerName); 
     
-    // Pass references to the ScoreboardUI module
-    ScoreboardUI.init(
-        apiService, 
-        playerName, // This will still be 'let playerName;' in main.js
-        scoreboardTableBody, 
-        scoreboardPagination, 
-        scoreboardMessage
-    ); 
-
-    if (playBtn && instructionsBtn && closeBtn) {
-        playBtn.addEventListener('click', startGame);
-        instructionsBtn.addEventListener('click', showInstructions);
-        closeBtn.addEventListener('click', hideInstructions);
-    } else {
-        //console.error("Required UI elements not found!");
-        return;
-    }
+    // The rest of the event listener logic is now simpler:
 
     // Initialize basic game components
     try {
@@ -318,8 +254,10 @@ function showScreen(screenId) {
     document.getElementById(screenId).classList.add('active');
 }
 
+// js/main.js (Corrected startGame function)
+
 function startGame() {
-    showScreen('gameScreen');
+    UIManager.showScreen('gameScreen');
     
     try {
         // Initialize game objects
@@ -327,7 +265,10 @@ function startGame() {
         paddle = new Paddle();
         ball = new Ball();
         levelManager = new LevelManager();
-        updateLevelBackground(levelManager.getCurrentLevel());
+        
+        // **CORRECTED:** Only use the delegated function from UIManager
+        UIManager.updateGameBackground(levelManager.getBackgroundPath(levelManager.getCurrentLevel()));
+
 
         // Initialize BrickPool (Max bricks: 8 rows * 10 columns * 2 for safety)
         const MAX_BRICKS_IN_POOL = 8 * 10 * 2;
@@ -341,7 +282,7 @@ function startGame() {
 
         // Add objects to game screen
         gameScreen.addGameObject(paddle); 
-        gameScreen.addGameObject(ball);   
+        gameScreen.addGameObject(ball);   
 
         // Initialize score manager
         scoreManager = new ScoreManager();
@@ -356,19 +297,20 @@ function startGame() {
         timeAccumulator = 0;
         
         // Generate bricks
-        levelManager.generateLevel(levelManager.getCurrentLevel()); // No longer assign to global activeBricks
+        levelManager.generateLevel(levelManager.getCurrentLevel()); 
 
         // Start game after bricks are set up
         scoreManager.startLevel();
         gameState.setState("playing");
         requestAnimationFrame(gameLoop);
-        //console.log("Game ready - use Arrow Keys or A/D to move paddle, ESC to pause");
 
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
     }
 }
+
+// js/main.js (UPDATED returnToHome function)
 
 function returnToHome() {
     scoreManager.stopTimeUpdate();
@@ -383,7 +325,7 @@ function returnToHome() {
     
     // Hide menus and show home screen
     menu.hide();
-    showScreen('homepage');
+    UIManager.showScreen('homepage'); // Use delegated screen switcher
 }
 
 function showInstructions() {
