@@ -93,13 +93,13 @@ class Brick {
     this.currentHits++;
     
     if (this.currentHits >= this.maxHits) {
-        this.isDestroyed = true;
-        // CRITICAL POOLING CHANGE: Hide the element instead of destroying it
-        this.hide(); 
-        if (typeof scoreManager !== 'undefined') {
-            scoreManager.addBrickPoints(this.colorIndex + 1);
-        }
-        return true; // Brick was destroyed
+      this.isDestroyed = true;
+      // CRITICAL POOLING CHANGE: Hide the element instead of destroying it
+      this.hide(); 
+      if (typeof scoreManager !== 'undefined') {
+        scoreManager.addBrickPoints(this.colorIndex + 1);
+      }
+      return true; // Brick was destroyed
     }
 
     this.updateAppearance();
@@ -110,7 +110,7 @@ class Brick {
     this.updateSprite();
 
     if (typeof scoreManager !== 'undefined') {
-        scoreManager.addBrickPoints(Math.floor((this.colorIndex + 1) / 2));
+      scoreManager.addBrickPoints(Math.floor((this.colorIndex + 1) / 2));
     }
     
     return false; // Brick was not destroyed

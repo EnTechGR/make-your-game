@@ -12,6 +12,11 @@ class ScoreManager {
         this.timeUpdateCounter = 0;
         this.timeUpdateRate = 6; 
 
+        // Milestone tracking
+        this.milestones = [1500, 3000, 5000, 7500, 10000];
+        this.achievedMilestones = new Set();
+        this.storyManager = null;
+
         this.createScoreDisplay();
     }
 
@@ -68,7 +73,8 @@ class ScoreManager {
     addBrickPoints(brickType) {
         const points = brickType * 100;
         this.score += points;
-        this.updateScoreDisplay(); 
+        this.updateScoreDisplay();
+        this.checkMilestones();
         return points;
     }
 
@@ -132,6 +138,8 @@ class ScoreManager {
         this.timeBonus = 0;
         this.pausedTime = 0;
         
+        this.resetMilestones();
+        
         this.updateScoreDisplay();
         this.updateTimeDisplay(); // Display 0.0s after reset
     }
@@ -165,5 +173,58 @@ class ScoreManager {
         gameScreen.element.appendChild(this.scoreElement);
         gameScreen.element.appendChild(this.timeElement);
         gameScreen.element.appendChild(this.livesElement);
+    }
+
+    /**
+     * Set the story manager reference for milestone cutscenes
+     * @param {StoryManager} storyManager - The story manager instance
+     */
+    setStoryManager(storyManager) {
+        this.storyManager = storyManager;
+    }
+
+    /**
+     * Check if any milestones have been reached
+     */
+    checkMilestones() {
+        if (!this.storyManager) return;
+
+        for (const milestone of this.milestones) {
+            if (this.score >= milestone && !this.achievedMilestones.has(milestone)) {
+                this.achievedMilestones.add(milestone);
+                this.triggerMilestoneCutscene(milestone);
+            }
+        }
+    }
+
+    /**
+     * Trigger a milestone cutscene
+     * @param {number} milestone - The milestone score reached
+     */
+    async triggerMilestoneCutscene(milestone) {
+        try {
+            let cutsceneId;
+            if (milestone === 1500) {
+                cutsceneId = 'dev_milestone_1';
+            } else if (milestone === 3000) {
+                cutsceneId = 'dev_milestone_2';
+            } else {
+                // For other milestones, use a generic cutscene or skip
+                return;
+            }
+
+            if (this.storyManager.hasCutscene(cutsceneId)) {
+                await this.storyManager.play(cutsceneId);
+            }
+        } catch (error) {
+            console.error("Error playing milestone cutscene:", error);
+        }
+    }
+
+    /**
+     * Reset milestone tracking
+     */
+    resetMilestones() {
+        this.achievedMilestones.clear();
     }
 }

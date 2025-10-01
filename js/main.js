@@ -8,6 +8,8 @@ let gameState;
 let menu;
 let levelManager;
 let scoreManager;
+let storyManager;
+let ui;
 let gameBackgroundElement; 
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
@@ -157,11 +159,35 @@ function resumeGame() {
     //console.log("Game resumed");
 }
 
-function loseLife() {
+// Game control functions for StoryManager
+function pauseGameForStory() {
+    if (gameState.isPlaying()) {
+        gameState.setState("paused");
+        scoreManager.pause();
+        timeAccumulator = 0;
+    }
+}
+
+function resumeGameFromStory() {
+    if (gameState.isPaused()) {
+        gameState.setState("playing");
+        scoreManager.resume();
+    }
+}
+
+async function loseLife() {
     const gameOver = scoreManager.loseLife();
     if (gameOver) {
         scoreManager.stopTimeUpdate();
         gameState.setState("gameOver");
+        
+        // Play ending lose cutscene
+        try {
+            await storyManager.play('ending_lose');
+        } catch (error) {
+            console.error("Error playing ending cutscene:", error);
+        }
+        
         menu.show("gameOver");
         //console.log("Game over - no lives remaining");
     } else {
@@ -177,10 +203,18 @@ function gameOver() {
     //console.log("Game over - ball out of bounds");
 }
 
-function levelComplete() {
+async function levelComplete() {
     if (levelManager.isLastLevel()) {
         const finalScore = scoreManager.getFinalScore();
         gameState.setState("gameComplete");
+        
+        // Play ending win cutscene
+        try {
+            await storyManager.play('ending_win');
+        } catch (error) {
+            console.error("Error playing ending cutscene:", error);
+        }
+        
         menu.show("gameComplete", finalScore);
     } else {
         // Pause the game and show level completion screen
@@ -204,7 +238,17 @@ function levelComplete() {
 
         // Add event listener for the next level button
         if (nextLevelBtn) {
-            nextLevelBtn.onclick = () => {
+            nextLevelBtn.onclick = async () => {
+                // Play after-level cutscene before starting next level
+                try {
+                    const cutsceneId = `after_level_${completionData.level}`;
+                    if (storyManager.hasCutscene(cutsceneId)) {
+                        await storyManager.play(cutsceneId);
+                    }
+                } catch (error) {
+                    console.error("Error playing after-level cutscene:", error);
+                }
+                
                 levelManager.nextLevel();
                 levelManager.updateGameSpeed(ball, paddle);
                 ball.reset(paddle);
@@ -287,8 +331,20 @@ window.addEventListener("load", () => {
     try {
         gameState = new GameState();
         menu = new Menu();
-        // Initialize GameScreen globally, components will be appended here.
         gameScreen = new GameScreen(); 
+        
+        // Initialize UI and StoryManager after DOM is ready
+        ui = new FixedUI();
+        storyManager = new StoryManager();
+        
+        // Set up story manager references after a short delay to ensure UI is ready
+        setTimeout(() => {
+            storyManager.setReferences({
+                pause: pauseGameForStory,
+                resume: resumeGameFromStory
+            }, ui);
+        }, 100);
+        
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
@@ -302,7 +358,7 @@ function showScreen(screenId) {
     document.getElementById(screenId).classList.add('active');
 }
 
-function startGame() {
+async function startGame() {
     showScreen('gameScreen');
     
     try {
@@ -330,6 +386,7 @@ function startGame() {
         // Initialize score manager
         scoreManager = new ScoreManager();
         scoreManager.addToGameScreen(gameScreen);
+        scoreManager.setStoryManager(storyManager);
 
         // Set up menu
         menu.setCallbacks(resumeGame, restartGame, returnToHome);
@@ -342,7 +399,10 @@ function startGame() {
         // Generate bricks
         levelManager.generateLevel(levelManager.getCurrentLevel()); // No longer assign to global activeBricks
 
-        // Start game after bricks are set up
+        // Start the story flow
+        await playStorySequence();
+        
+        // Start game after story is complete
         scoreManager.startLevel();
         gameState.setState("playing");
         requestAnimationFrame(gameLoop);
@@ -351,6 +411,24 @@ function startGame() {
     } catch (error) {
         console.error("Failed to initialize game:", error);
         document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
+    }
+}
+
+/**
+ * Play the story sequence for game start
+ */
+async function playStorySequence() {
+    try {
+        // Play intro cutscene
+        await storyManager.play('intro_arcade');
+        
+        // Wait a bit longer to ensure first cutscene is fully processed
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Play level 1 intro
+        await storyManager.play('intro_level_1');
+    } catch (error) {
+        console.error("Error playing story sequence:", error);
     }
 }
 
