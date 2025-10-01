@@ -242,14 +242,14 @@ class ScoreManager {
      * Clean up score display elements
      */
     cleanup() {
-        if (this.scoreElement && this.scoreElement.parentNode) {
-            this.scoreElement.parentNode.removeChild(this.scoreElement);
+        if (this.scoreElement) {
+            this.scoreElement.remove();
         }
-        if (this.livesElement && this.livesElement.parentNode) {
-            this.livesElement.parentNode.removeChild(this.livesElement);
+        if (this.livesElement) {
+            this.livesElement.remove();
         }
-        if (this.timeElement && this.timeElement.parentNode) {
-            this.timeElement.parentNode.removeChild(this.timeElement);
+        if (this.timeElement) {
+            this.timeElement.remove();
         }
     }
 }

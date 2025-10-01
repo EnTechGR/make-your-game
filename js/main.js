@@ -305,6 +305,7 @@ function restartGame() {
     // Create new objects
     paddle = new Paddle();
     ball = new Ball();
+    scoreManager = new ScoreManager();
     
     // Configure objects
     paddle.setGameScreenWidth(gameScreen.width);
@@ -314,6 +315,8 @@ function restartGame() {
     // Add objects to game screen
     gameScreen.addGameObject(paddle);
     gameScreen.addGameObject(ball);
+    scoreManager.addToGameScreen(gameScreen);
+    scoreManager.setStoryManager(storyManager);
     
     // Reset all game objects
     ball.reset(paddle);
