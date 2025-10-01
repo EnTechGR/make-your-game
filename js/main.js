@@ -10,7 +10,15 @@ let levelManager;
 let scoreManager;
 let storyManager;
 let ui;
-let gameBackgroundElement; 
+let gameBackgroundElement;
+
+// Godmode variables
+let godmode = false;
+let godmodeKeys = {
+    'g': false,
+    'o': false,
+    'd': false
+}; 
 // NEW: Use BrickPool and store the list of actively visible bricks
 let brickPool;
 //let activeBricks = []; // Array to hold only the bricks currently in play
@@ -283,6 +291,30 @@ function updateLevelBackground(level) {
 
 
 function restartGame() {
+    // Clean up existing objects
+    if (ball && ball.element) {
+        ball.element.remove();
+    }
+    if (paddle && paddle.element) {
+        paddle.element.remove();
+    }
+    if (scoreManager) {
+        scoreManager.cleanup();
+    }
+    
+    // Create new objects
+    paddle = new Paddle();
+    ball = new Ball();
+    
+    // Configure objects
+    paddle.setGameScreenWidth(gameScreen.width);
+    ball.setGameScreenDimensions(gameScreen.width, gameScreen.height);
+    ball.positionOnPaddle(paddle);
+    
+    // Add objects to game screen
+    gameScreen.addGameObject(paddle);
+    gameScreen.addGameObject(ball);
+    
     // Reset all game objects
     ball.reset(paddle);
     
@@ -362,6 +394,17 @@ async function startGame() {
     showScreen('gameScreen');
     
     try {
+        // Clean up any existing game objects
+        if (ball && ball.element) {
+            ball.element.remove();
+        }
+        if (paddle && paddle.element) {
+            paddle.element.remove();
+        }
+        if (scoreManager) {
+            scoreManager.cleanup();
+        }
+        
         // Initialize game objects
         inputHandler = new InputHandler();
         paddle = new Paddle();
@@ -437,14 +480,25 @@ function returnToHome() {
 
     gameState.setState("menu");
     
+    // Clean up game objects
+    if (ball && ball.element) {
+        ball.element.remove();
+    }
+    if (paddle && paddle.element) {
+        paddle.element.remove();
+    }
+    if (scoreManager) {
+        scoreManager.cleanup();
+    }
+    
     // Reset objects using the pool's clear method
-    ball.reset(paddle);
-    levelManager.clearBricks(); // Calls brickPool.resetPool()
-    levelManager.reset();
-    scoreManager.reset();
+    if (ball) ball.reset(paddle);
+    if (levelManager) levelManager.clearBricks(); // Calls brickPool.resetPool()
+    if (levelManager) levelManager.reset();
+    if (scoreManager) scoreManager.reset();
     
     // Hide menus and show home screen
-    menu.hide();
+    if (menu) menu.hide();
     showScreen('homepage');
 }
 
@@ -454,4 +508,259 @@ function showInstructions() {
 
 function hideInstructions() {
     document.getElementById('instructionsModal').style.display = 'none';
+}
+
+// ===== GODMODE FUNCTIONS =====
+
+/**
+ * Toggle godmode on/off
+ */
+function toggleGodmode() {
+    godmode = !godmode;
+    console.log(`🔧 Godmode ${godmode ? 'ENABLED' : 'DISABLED'}`);
+    
+    if (godmode) {
+        // Add godmode visual indicator
+        addGodmodeIndicator();
+    } else {
+        // Remove godmode visual indicator
+        removeGodmodeIndicator();
+    }
+}
+
+/**
+ * Add visual indicator that godmode is active
+ */
+function addGodmodeIndicator() {
+    const indicator = document.createElement('div');
+    indicator.id = 'godmode-indicator';
+    indicator.style.cssText = `
+        position: fixed;
+        top: 10px;
+        right: 10px;
+        background: #ff6b6b;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-family: Arial, sans-serif;
+        font-size: 12px;
+        font-weight: bold;
+        z-index: 10000;
+        pointer-events: none;
+    `;
+    indicator.textContent = 'GODMODE ACTIVE';
+    document.body.appendChild(indicator);
+}
+
+/**
+ * Remove godmode visual indicator
+ */
+function removeGodmodeIndicator() {
+    const indicator = document.getElementById('godmode-indicator');
+    if (indicator) {
+        indicator.remove();
+    }
+}
+
+/**
+ * Godmode: Skip to next level
+ */
+function godmodeNextLevel() {
+    if (!godmode) return;
+    
+    console.log('🔧 Godmode: Skipping to next level');
+    
+    // Clear all bricks
+    levelManager.clearBricks();
+    
+    // Complete current level
+    levelComplete();
+}
+
+/**
+ * Godmode: Add score
+ */
+function godmodeAddScore(points = 1000) {
+    if (!godmode) return;
+    
+    console.log(`🔧 Godmode: Adding ${points} points`);
+    scoreManager.addScore(points);
+}
+
+/**
+ * Godmode: Trigger milestone cutscene
+ */
+function godmodeTriggerMilestone(milestone = 1) {
+    if (!godmode) return;
+    
+    const cutsceneId = milestone === 1 ? 'dev_milestone_1' : 'dev_milestone_2';
+    console.log(`🔧 Godmode: Triggering ${cutsceneId}`);
+    
+    if (storyManager && storyManager.hasCutscene(cutsceneId)) {
+        storyManager.play(cutsceneId);
+    }
+}
+
+/**
+ * Godmode: Trigger win cutscene
+ */
+function godmodeTriggerWin() {
+    if (!godmode) return;
+    
+    console.log('🔧 Godmode: Triggering win cutscene');
+    
+    if (storyManager && storyManager.hasCutscene('ending_win')) {
+        storyManager.play('ending_win');
+    }
+}
+
+/**
+ * Godmode: Trigger lose cutscene
+ */
+function godmodeTriggerLose() {
+    if (!godmode) return;
+    
+    console.log('🔧 Godmode: Triggering lose cutscene');
+    
+    if (storyManager && storyManager.hasCutscene('ending_lose')) {
+        storyManager.play('ending_lose');
+    }
+}
+
+/**
+ * Godmode: Test all cutscenes
+ */
+function godmodeTestAllCutscenes() {
+    if (!godmode) return;
+    
+    console.log('🔧 Godmode: Testing all cutscenes');
+    
+    const cutscenes = [
+        'intro_arcade',
+        'intro_level_1',
+        'intro_level_2',
+        'intro_level_3',
+        'intro_level_4',
+        'intro_level_5',
+        'after_level_1',
+        'after_level_2',
+        'after_level_3',
+        'after_level_4',
+        'dev_milestone_1',
+        'dev_milestone_2',
+        'ending_win',
+        'ending_lose'
+    ];
+    
+    let index = 0;
+    const testNext = () => {
+        if (index < cutscenes.length) {
+            const cutsceneId = cutscenes[index];
+            console.log(`🔧 Testing cutscene: ${cutsceneId}`);
+            
+            if (storyManager && storyManager.hasCutscene(cutsceneId)) {
+                storyManager.play(cutsceneId).then(() => {
+                    index++;
+                    setTimeout(testNext, 1000); // Wait 1 second between cutscenes
+                });
+            } else {
+                console.log(`❌ Cutscene not found: ${cutsceneId}`);
+                index++;
+                setTimeout(testNext, 100);
+            }
+        } else {
+            console.log('🔧 All cutscenes tested!');
+        }
+    };
+    
+    testNext();
+}
+
+/**
+ * Godmode: Show help
+ */
+function godmodeShowHelp() {
+    if (!godmode) return;
+    
+    console.log(`
+🔧 GODMODE CONTROLS:
+- Press G+O+D to toggle godmode
+- Press 1: Skip to next level
+- Press 2: Add 1000 points
+- Press 3: Add 2000 points  
+- Press 4: Trigger milestone 1
+- Press 5: Trigger milestone 2
+- Press 6: Trigger win cutscene
+- Press 7: Trigger lose cutscene
+- Press 8: Test all cutscenes
+- Press 9: Show this help
+- Press 0: Reset game
+    `);
+}
+
+/**
+ * Godmode: Reset game
+ */
+function godmodeReset() {
+    if (!godmode) return;
+    
+    console.log('🔧 Godmode: Resetting game');
+    restartGame();
+}
+
+/**
+ * Handle godmode key combinations
+ */
+function handleGodmodeKeys(key) {
+    // Check for G+O+D combination
+    if (key.toLowerCase() === 'g') {
+        godmodeKeys.g = true;
+    } else if (key.toLowerCase() === 'o' && godmodeKeys.g) {
+        godmodeKeys.o = true;
+    } else if (key.toLowerCase() === 'd' && godmodeKeys.g && godmodeKeys.o) {
+        godmodeKeys.d = true;
+        toggleGodmode();
+        // Reset keys
+        godmodeKeys = { 'g': false, 'o': false, 'd': false };
+        return;
+    } else {
+        // Reset if wrong key sequence
+        godmodeKeys = { 'g': false, 'o': false, 'd': false };
+    }
+    
+    // Handle godmode number keys
+    if (godmode) {
+        switch (key) {
+            case '1':
+                godmodeNextLevel();
+                break;
+            case '2':
+                godmodeAddScore(1000);
+                break;
+            case '3':
+                godmodeAddScore(2000);
+                break;
+            case '4':
+                godmodeTriggerMilestone(1);
+                break;
+            case '5':
+                godmodeTriggerMilestone(2);
+                break;
+            case '6':
+                godmodeTriggerWin();
+                break;
+            case '7':
+                godmodeTriggerLose();
+                break;
+            case '8':
+                godmodeTestAllCutscenes();
+                break;
+            case '9':
+                godmodeShowHelp();
+                break;
+            case '0':
+                godmodeReset();
+                break;
+        }
+    }
 }

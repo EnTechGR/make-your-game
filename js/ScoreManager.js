@@ -78,6 +78,16 @@ class ScoreManager {
         return points;
     }
 
+    /**
+     * Add score directly (for godmode)
+     * @param {number} points - Points to add
+     */
+    addScore(points) {
+        this.score += points;
+        this.updateScoreDisplay();
+        this.checkMilestones();
+    }
+
     pause() {
         if (this.startTime && !this.pauseStartTime) {
             this.pauseStartTime = Date.now();
@@ -226,5 +236,20 @@ class ScoreManager {
      */
     resetMilestones() {
         this.achievedMilestones.clear();
+    }
+    
+    /**
+     * Clean up score display elements
+     */
+    cleanup() {
+        if (this.scoreElement && this.scoreElement.parentNode) {
+            this.scoreElement.parentNode.removeChild(this.scoreElement);
+        }
+        if (this.livesElement && this.livesElement.parentNode) {
+            this.livesElement.parentNode.removeChild(this.livesElement);
+        }
+        if (this.timeElement && this.timeElement.parentNode) {
+            this.timeElement.parentNode.removeChild(this.timeElement);
+        }
     }
 }

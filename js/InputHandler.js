@@ -12,6 +12,12 @@ class InputHandler {
                 this.keyJustPressed[key] = true;
             }
             this.keys[key] = true;
+            
+            // Handle godmode keys
+            if (typeof handleGodmodeKeys === 'function') {
+                handleGodmodeKeys(key);
+            }
+            
             e.preventDefault();
         });
         
