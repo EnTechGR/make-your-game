@@ -312,39 +312,42 @@ function startGame() {
 
 // js/main.js (UPDATED returnToHome function)
 
+// js/main.js (UPDATED returnToHome function with cleanup)
+
+// js/main.js (UPDATED returnToHome function with cleanup)
+
 function returnToHome() {
     scoreManager.stopTimeUpdate();
 
     gameState.setState("menu");
     
-    // --- ADDED FIX: Remove old game object DOM elements ---
-    // If gameScreen is correctly structured, clearing its custom children should suffice.
-    // Assuming paddle and ball were added to gameScreen.element via addGameObject
-    if (gameScreen && gameScreen.element) {
-        // Find and remove the existing paddle's DOM element
-        const oldPaddleElement = gameScreen.element.querySelector('#paddle');
-        if (oldPaddleElement) {
-            oldPaddleElement.remove();
-        }
-        // Find and remove the existing ball's DOM element
-        const oldBallElement = gameScreen.element.querySelector('#ball');
-        if (oldBallElement) {
-            oldBallElement.remove();
-        }
-        // Note: Bricks are handled by levelManager.clearBricks() which uses BrickPool.
-        // The BrickPool is likely handling the DOM removal for bricks.
+    // --- CRITICAL FIXES: Remove DOM elements for the old game session ---
+    
+    // 1. Remove Paddle and Ball elements
+    if (paddle && paddle.element && paddle.element.parentElement) {
+        paddle.element.parentElement.removeChild(paddle.element);
     }
-    // --------------------------------------------------------
-
-    // Reset objects using the pool's clear method
-    ball.reset(paddle); // This relies on the old paddle object, which is okay for state reset but not DOM cleanup
-    levelManager.clearBricks(); // Calls brickPool.resetPool()
+    if (ball && ball.element && ball.element.parentElement) {
+        ball.element.parentElement.removeChild(ball.element);
+    }
+    
+    // 2. NEW FIX: Remove ScoreManager's UI elements (CRITICAL FOR THIS BUG)
+    if (scoreManager) {
+        // The elements were added to the gameScreen, so remove them from the gameScreen element.
+        gameScreen.removeChild(scoreManager.scoreElement);
+        gameScreen.removeChild(scoreManager.timeElement);
+        gameScreen.removeChild(scoreManager.livesElement);
+    }
+    // --------------------------------------------------------------------
+    
+    // Reset game logic state
+    levelManager.clearBricks(); 
     levelManager.reset();
-    scoreManager.reset();
+    scoreManager.reset(); 
     
     // Hide menus and show home screen
     menu.hide();
-    UIManager.showScreen('homepage'); // Use delegated screen switcher
+    UIManager.showScreen('homepage'); 
 }
 
 function showInstructions() {
