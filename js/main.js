@@ -317,8 +317,27 @@ function returnToHome() {
 
     gameState.setState("menu");
     
+    // --- ADDED FIX: Remove old game object DOM elements ---
+    // If gameScreen is correctly structured, clearing its custom children should suffice.
+    // Assuming paddle and ball were added to gameScreen.element via addGameObject
+    if (gameScreen && gameScreen.element) {
+        // Find and remove the existing paddle's DOM element
+        const oldPaddleElement = gameScreen.element.querySelector('#paddle');
+        if (oldPaddleElement) {
+            oldPaddleElement.remove();
+        }
+        // Find and remove the existing ball's DOM element
+        const oldBallElement = gameScreen.element.querySelector('#ball');
+        if (oldBallElement) {
+            oldBallElement.remove();
+        }
+        // Note: Bricks are handled by levelManager.clearBricks() which uses BrickPool.
+        // The BrickPool is likely handling the DOM removal for bricks.
+    }
+    // --------------------------------------------------------
+
     // Reset objects using the pool's clear method
-    ball.reset(paddle);
+    ball.reset(paddle); // This relies on the old paddle object, which is okay for state reset but not DOM cleanup
     levelManager.clearBricks(); // Calls brickPool.resetPool()
     levelManager.reset();
     scoreManager.reset();
