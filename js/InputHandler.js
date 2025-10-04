@@ -1,3 +1,5 @@
+// InputHandler.js (FINAL VERSION)
+
 class InputHandler {
     constructor() {
         this.keys = {};
@@ -7,16 +9,26 @@ class InputHandler {
     
     setupEventListeners() {
         document.addEventListener('keydown', (e) => {
-            const key = e.key.toLowerCase();
+            // Map the space key (' ') to a consistent, named string 'spacebar'
+            const key = e.key === ' ' ? 'spacebar' : e.key.toLowerCase();
+            
+            // Register a 'just pressed' event only if the key wasn't already down
             if (!this.keys[key]) {
                 this.keyJustPressed[key] = true;
             }
             this.keys[key] = true;
-            e.preventDefault();
+
+            // Prevent default browser behavior (like scrolling for space/arrows)
+            if (e.key === ' ' || e.key.includes('Arrow')) {
+                e.preventDefault();
+            }
         });
         
         document.addEventListener('keyup', (e) => {
-            this.keys[e.key.toLowerCase()] = false;
+            // Use the same mapping logic for consistency
+            const key = e.key === ' ' ? 'spacebar' : e.key.toLowerCase();
+            this.keys[key] = false;
+            
             e.preventDefault();
         });
     }
@@ -34,6 +46,7 @@ class InputHandler {
     }
     
     wasKeyJustPressed(key) {
+        // This is correct as it checks the flag set in keydown
         return !!this.keyJustPressed[key.toLowerCase()];
     }
     
@@ -41,7 +54,12 @@ class InputHandler {
         return this.wasKeyJustPressed('escape');
     }
     
+    isSpacebarJustPressed() {
+        return this.wasKeyJustPressed('spacebar');
+    }
+    
     clearJustPressed() {
+        // Called once per frame in the main game loop
         for (const key in this.keyJustPressed) {
             delete this.keyJustPressed[key];
         }

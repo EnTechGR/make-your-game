@@ -44,10 +44,7 @@ function gameLoop(currentTime) {
             resumeGame();
         }
     }
-
-    // Clear just pressed keys after checking
-    inputHandler.clearJustPressed();
-
+    
     // 4. Fixed Time Step Logic (Only runs if playing)
     if (gameState.isPlaying()) {
         timeAccumulator += cappedDeltaTime;
@@ -65,8 +62,10 @@ function gameLoop(currentTime) {
         timeAccumulator = 0; 
     }
 
-    // --- NEW: Rendering Step (Runs once per requestAnimationFrame call) ---
+    // --- Rendering Step (Runs once per requestAnimationFrame call) ---
+    // Render is typically only needed if we are playing or paused and want to show the pause screen overlay
     if (gameState.isPlaying() || gameState.isPaused()) {
+        // Assuming renderVisuals() handles the rendering based on current state
         renderVisuals();
     }
     
@@ -80,6 +79,9 @@ function gameLoop(currentTime) {
             //console.warn(`FPS Drop Detected: ${currentFPS} FPS at ${new Date().toISOString()}`);
         }
     }
+    
+    // 🚨 CRITICAL FIX: Clear the "just pressed" state ONLY after ALL game logic has checked it.
+    inputHandler.clearJustPressed(); 
 }
 
 /**
@@ -91,17 +93,34 @@ function renderVisuals() {
     scoreManager.render(); 
 }
 
+// inside main.js
+
 function updateGame(deltaTime) {
     // deltaTime is the fixed step (e.g., 16.67ms)
+    
+    // 1. Update the paddle
     paddle.update(deltaTime, inputHandler);
-    ball.update(deltaTime);
-    ball.checkPaddleCollision(paddle);
-
+    
+    // 2. Handle Ball State
+    if (ball.getIsAttached()) {
+        // The ball must actively track the paddle's position every frame
+        ball.positionOnPaddle(paddle);
+        
+        // Check for ball release input
+        if (inputHandler.isSpacebarJustPressed()) {
+            ball.release();
+        }
+    } else {
+        // If NOT attached, update the ball's movement and check collisions
+        ball.update(deltaTime);
+        ball.checkPaddleCollision(paddle);
+    }
+    
     // Check brick collisions
     let hitBrick = null;
     let brickDestroyed = false;
 
-    // --- NEW: Use the authoritative O(1) list from the pool ---
+    // --- Use the authoritative O(1) list from the pool ---
     const activeBricksList = brickPool.getActiveBricks(); 
 
     // Iterate through activeBricks for collision checks
@@ -119,13 +138,11 @@ function updateGame(deltaTime) {
         ball.vy = -ball.vy;
         
         if (brickDestroyed) {
-            // CRITICAL FIX: Return the brick to the pool manager.
-            // The pool manager (BrickPool.js) is responsible for O(1) array removal.
+            // Return the brick to the pool manager.
             brickPool.returnBrick(hitBrick); 
         }
         
         // Check for level completion
-        // Check the length of the *pool's* internal active list
         if (activeBricksList.length === 0) {
             levelComplete();
         }
@@ -159,6 +176,7 @@ function loseLife() {
         // NEW: Use centralized endGame logic
         endGame(false); 
     } else {
+        // NEW: Ball reset automatically attaches the ball to the paddle.
         ball.reset(paddle);
     }
 }
@@ -193,7 +211,9 @@ function levelComplete() {
 function nextLevelClicked() {
     levelManager.nextLevel();
     levelManager.updateGameSpeed(ball, paddle);
-    ball.reset(paddle);
+    
+    // NEW: Ball reset automatically attaches the ball to the paddle.
+    ball.reset(paddle); 
 
     // Use the new LevelManager.generateLevel method
     levelManager.generateLevel(levelManager.currentLevel); 
@@ -310,11 +330,6 @@ function startGame() {
     }
 }
 
-// js/main.js (UPDATED returnToHome function)
-
-// js/main.js (UPDATED returnToHome function with cleanup)
-
-// js/main.js (UPDATED returnToHome function with cleanup)
 
 function returnToHome() {
     scoreManager.stopTimeUpdate();

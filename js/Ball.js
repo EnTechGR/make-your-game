@@ -20,7 +20,39 @@ class Ball {
     this.gameScreenHeight = GAME_CONSTANTS.SCREEN_HEIGHT;
     this.bounds = { left: 0, right: 0, top: 0, bottom: 0 };
 
+    // NEW: Ball state property
+    this.isAttached = true; 
+
     this.createBallElement();
+  }
+
+  update(deltaTime) {
+    // NEW: Don't move if attached
+    if (this.isAttached) {
+        return;
+    }
+    
+    const deltaSeconds = deltaTime / 1000;
+
+    this.x += this.vx * deltaSeconds;
+    this.y += this.vy * deltaSeconds;
+
+    if (this.x <= 0) {
+      this.x = 0;
+      this.vx = Math.abs(this.vx);
+    }
+
+    if (this.x >= this.gameScreenWidth - this.size) {
+      this.x = this.gameScreenWidth - this.size;
+      this.vx = -Math.abs(this.vx);
+    }
+
+    if (this.y <= 0) {
+      this.y = 0;
+      this.vy = Math.abs(this.vy);
+    }
+
+    this.updatePosition();
   }
 
   createBallElement() {
@@ -57,6 +89,11 @@ class Ball {
   }
 
   update(deltaTime) {
+    // NEW: Only move the ball if it's NOT attached
+    if (this.isAttached) {
+        return;
+    }
+    
     const deltaSeconds = deltaTime / 1000;
 
     this.x += this.vx * deltaSeconds;
@@ -81,6 +118,11 @@ class Ball {
   }
 
   checkPaddleCollision(paddle) {
+    // NEW: No collision check if attached
+    if (this.isAttached) {
+        return;
+    }
+
     const ballBounds = this.getBounds();
     const paddleBounds = paddle.getBounds();
 
@@ -106,12 +148,24 @@ class Ball {
     }
   }
 
+  // NEW: Function to release the ball
+  release() {
+      this.isAttached = false;
+      // Set the initial upward velocity
+      this.vy = -Math.abs(GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.Y); 
+  }
+
   reset(paddle) {
+    // NEW: Set isAttached to true on reset
+    this.isAttached = true;
+    
+    // Reset velocities (only applies when released later)
     this.vx =
       Math.random() > 0.5
         ? GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.X
         : -GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.X;
     this.vy = GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.Y;
+    
     if (paddle) {
       this.positionOnPaddle(paddle);
     } else {
@@ -119,6 +173,10 @@ class Ball {
       this.y = GAME_CONSTANTS.BALL_DEFAULT_POSITION.Y;
       this.updatePosition();
     }
+  }
+
+  getIsAttached() {
+      return this.isAttached;
   }
 
   getBounds() {
@@ -134,6 +192,11 @@ class Ball {
   isOutOfBounds() {
     return this.y > this.gameScreenHeight;
   }
+  
+  // NEW: Getter for the attached state
+  getIsAttached() {
+      return this.isAttached;
+  }
 
   setGameScreenDimensions(width, height) {
     this.gameScreenWidth = width;
@@ -141,6 +204,7 @@ class Ball {
   }
 
   positionOnPaddle(paddle) {
+    // NEW: The ball's X position tracks the paddle's X position.
     this.x = paddle.getCenterX() - this.size / 2;
     this.y = paddle.getBounds().top - this.size;
     this.updatePosition();
