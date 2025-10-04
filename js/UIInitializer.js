@@ -1,7 +1,9 @@
 // js/UIInitializer.js
 
-let _elements = {}; // Private storage for all cached DOM elements
-let _callbacks = {}; // Private storage for functions from main.js (like startGame, returnToHome)
+// js/UIInitializer.js
+
+let _elements = {}; 
+let _callbacks = {}; 
 
 /**
  * Public function to set the references to functions outside this module.
@@ -28,16 +30,19 @@ function initializeDOM(apiService, playerName) {
     // 2. Cache Home Screen and Scoreboard DOM references
     const playBtn = document.getElementById('playBtn');
     const instructionsBtn = document.getElementById('instructionsBtn');
-    const closeBtn = document.querySelector('.close'); 
+
+    // CRITICAL: Target the close icon specifically within the instructions modal
+    const instructionsCloseIcon = document.querySelector('#instructionsModal .close'); 
+    
     const scoreboardTableBody = document.getElementById('scoreboardTableBody');
     const scoreboardPagination = document.getElementById('scoreboardPagination');
     const scoreboardMessage = document.getElementById('scoreboardMessage');
     
-    // 3. Initialize ScoreboardUI module (requires global access to ScoreboardUI)
+    // 3. Initialize ScoreboardUI module
     if (window.ScoreboardUI) {
         window.ScoreboardUI.init(
             apiService, 
-            playerName, // Mutated in ScoreboardUI's endGameLogic
+            playerName, 
             scoreboardTableBody, 
             scoreboardPagination, 
             scoreboardMessage
@@ -45,10 +50,13 @@ function initializeDOM(apiService, playerName) {
     }
 
     // 4. Set up event listeners
-    if (playBtn && instructionsBtn && closeBtn) {
+    // Removed 'instructionsModalGotItBtn' from the check, and use the clean variable name
+    if (playBtn && instructionsBtn && instructionsCloseIcon) {
         playBtn.addEventListener('click', () => _callbacks.startGame());
         instructionsBtn.addEventListener('click', showInstructions);
-        closeBtn.addEventListener('click', hideInstructions);
+        
+        // CLEANUP: Only one correct listener for the top-right X icon.
+        instructionsCloseIcon.addEventListener('click', hideInstructions);
     } else {
         console.error("Required UI elements (buttons) not found!");
     }
@@ -58,15 +66,18 @@ function initializeDOM(apiService, playerName) {
  * Shows the instructions modal.
  */
 function showInstructions() {
-    document.getElementById('instructionsModal').style.display = 'block';
+    // Corrected to use classList
+    document.getElementById('instructionsModal').classList.add('visible');
 }
 
 /**
  * Hides the instructions modal.
  */
 function hideInstructions() {
-    document.getElementById('instructionsModal').style.display = 'none';
+    // Corrected to use classList
+    document.getElementById('instructionsModal').classList.remove('visible');
 }
+
 
 /**
  * Controls screen visibility.

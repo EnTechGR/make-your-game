@@ -48,8 +48,8 @@ const GAME_CONSTANTS = {
     X: 390, // Center of screen - half ball size (800/2 - 20/2)
     Y: 540, // Above the paddle
   },
-  BALL_SPEED_INCREASE_INTERVAL: 300000, // Increase speed every 30 seconds (in ms)
-  BALL_SPEED_INCREASE_FACTOR: 1.1,     // Increase speed by 10% (x1.1)
+  BALL_SPEED_INCREASE_INTERVAL: 30000, // Increase speed every 30 seconds (in ms)
+  BALL_SPEED_INCREASE_FACTOR: 1.3,     // Increase speed by 10% (x1.1)
   BALL_MAX_SPEED: 800,
   BALL_SPRITE_POSITION: { x: 2, y: 82 },
 
@@ -62,13 +62,13 @@ const GAME_CONSTANTS = {
   FPS_LOG_INTERVAL: 60,
 
   // Bricks
-  BRICK_WIDTH: 70,
+  BRICK_WIDTH: 65,
   BRICK_HEIGHT: 32,
   BRICK_ROWS: 8,
   BRICK_COLS: 10,
   BRICK_PADDING: 3,
   BRICK_OFFSET_TOP: 20,
-  BRICK_OFFSET_LEFT: 35,
+  BRICK_OFFSET_LEFT: 25,
 
   BRICK_COLORS: [
     { sprite: { x: 0, y: 0 } }, // Orange

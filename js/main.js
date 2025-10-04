@@ -431,12 +431,19 @@ function returnToHome() {
     UIManager.showScreen('homepage'); 
 }
 
-function showInstructions() {
-    document.getElementById('instructionsModal').style.display = 'block';
-}
-
-function hideInstructions() {
-    document.getElementById('instructionsModal').style.display = 'none';
+/**
+ * Handles switching to the scoreboard screen and triggering data load.
+ */
+function viewScoreboard() {
+    // 1. Call the ScoreboardUI method to fetch and display the first page of scores
+    if (window.ScoreboardUI && window.ScoreboardUI.loadScoreboardPage) {
+        window.ScoreboardUI.loadScoreboardPage(1); 
+    } else {
+        console.error("ScoreboardUI module not ready for data load.");
+    }
+    
+    // 2. Switch the screen to the scoreboard view
+    UIManager.showScreen('scoreboardScreen');
 }
 
 // js/main.js (UPDATED endGame function)

@@ -53,9 +53,9 @@ body {
     /* CRITICAL FIX: Hide by default using opacity AND visibility */
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.4s ease-in-out, visibility 0.4s;
+    /* CORRECTED: Hiding Transition (visibility delays 0.4s) */
+    transition: opacity 0.4s ease-in-out, visibility 0s 0.4s;
     z-index: 100;
-    /* Adding background color for screens that overlay, like Scoreboard */
     background-color: rgba(19, 19, 30, 0.95);
 }
 
@@ -65,9 +65,8 @@ body {
 }
 /* Override the default dark background for the game screen */
 #gameScreen {
-    display: block !important; /* Forces standard block behavior */
-    justify-content: initial !important; 
-    align-items: initial !important; 
+    /* Simplified overrides - !important usually isn't needed here */
+    display: block; 
     background-color: #000000;
 }
 
@@ -75,6 +74,8 @@ body {
 .screen.active {
     opacity: 1;
     visibility: visible;
+    /* CORRECTED: Showing Transition (visibility is immediate) */
+    transition: opacity 0.4s ease-in-out, visibility 0s 0s;
     z-index: 200;
 }
 
@@ -284,7 +285,7 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
   z-index: 9999; /* ✅ critical: on top of all game elements */
   visibility: hidden;
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, visibility 0s 0.3s;
 }
 
 .modal-content {
@@ -309,11 +310,6 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
     margin-bottom: 15px;
     line-height: 1.5;
 }
-#nameEntryModal {
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
 
 #nameEntryModal.visible {
   visibility: visible;
@@ -323,6 +319,7 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
 .modal.visible {
   visibility: visible;
   opacity: 1;
+  transition: opacity 0.3s ease, visibility 0s 0s;
 }
 
 .close {
@@ -344,7 +341,7 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
 
 #gameMenu {
     /* Menu must cover the entire game screen */
-    position: absolute;
+     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
@@ -352,7 +349,6 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
     background-color: rgba(0, 0, 0, 0.85);
     z-index: 1000;
     
-    /* Centering content inside the menu */
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -361,13 +357,18 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
     /* CRITICAL PERFORMANCE FIX: Hide using opacity and visibility (fast) */
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.3s ease-in-out, visibility 0.3s; /* Smooth transition */
+    
+    /* CORRECTION: Transition opacity out over 0.3s, then hide visibility */
+    transition: opacity 0.3s ease, visibility 0s 0.3s; 
 }
 
 /* State for when the menu is active */
 #gameMenu.visible {
     opacity: 1;
+    
+    /* CORRECTION: Show visibility immediately (0s duration, 0s delay) */
     visibility: visible;
+    transition: opacity 0.3s ease, visibility 0s 0s; 
 }
 
 /* Styling for the text/buttons inside the menu */

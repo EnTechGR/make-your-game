@@ -52,16 +52,18 @@
             <div class="level-complete-content">
                 <h2>Level <span id="levelNumber">1</span> Complete! 🎉</h2>
                 <div class="stats">
-                    <p>Time Spent: <span id="levelTime">0</span> seconds</p>
-                    <p>Level Score: <span id="levelScore">0</span> points</p>
-                    <p>Time Bonus: <span id="timeBonus">0</span> points</p>
-                    <p>Total Score: <span id="totalScore">0</span> points</p>
+                    <p>Time Spent: <span id="levelTime">0</span></p> 
+                    <p>Level Score: <span id="levelScore">0</span></p>
+                    <p>Time Bonus: <span id="timeBonus">0</span></p>
+                    <p>Total Score: <span id="totalScore">0</span></p>
                 </div>
                 <div class="button-container" style="gap: 10px; margin-top: 20px;">
                     <button id="nextLevelBtn" class="primary-btn">
                         Continue to Level <span id="nextLevelNumber">2</span>
                     </button>
-                    <button onclick="window.showScreen('scoreboardScreen')" class="secondary-btn">View Scoreboard</button>
+                    
+                    <button onclick="viewScoreboard()" class="secondary-btn">View Scoreboard</button>
+                    
                     <button onclick="returnToHome()" class="secondary-btn">Return to Home</button>
                 </div>
             </div>
@@ -90,10 +92,12 @@
                 </div>
 
                 <div id="scoreboardPagination" class="pagination-controls">
-                    </div>
-                
-                <button onclick="returnToHome()" class="primary-btn" style="margin-top: 20px;">Return to Home</button>
-            </div>
+                </div>
+                <div class="button-container" style="margin-top: 20px;">
+                    <button onclick="window.showScreen('levelComplete')" class="primary-btn">Return to Level Summary</button>
+                    <button onclick="returnToHome()" class="secondary-btn">Return to Home</button>
+                </div>
+            </div> 
         </div>
 
     </div> <div id="instructionsModal" class="modal">
