@@ -7,6 +7,7 @@
 
 // Global state variables needed for scoreboard
 let currentPage = 1;
+let _lastGameDidWin = true; 
 
 // DOM references (will be passed in during initialization)
 let apiService; 
@@ -14,6 +15,36 @@ let playerName;
 let scoreboardTableBody;
 let scoreboardPagination;
 let scoreboardMessage;
+
+/**
+ * Helper to control the visibility of the "Return to Level Summary" button.
+ */
+function _controlReturnButtonVisibility() {
+    // Select the specific button you want to control.
+    const returnToSummaryBtn = document.querySelector('#scoreboardScreen button[onclick*="levelComplete"]');
+    
+    if (returnToSummaryBtn) {
+        // If the last game was LOST, HIDE the button. Otherwise, SHOW it.
+        if (_lastGameDidWin === false) {
+            returnToSummaryBtn.style.display = 'none';
+        } else {
+            // Use inline-block or whatever default display it needs
+            returnToSummaryBtn.style.display = 'inline-block'; 
+        }
+    }
+}
+
+/**
+ * Changes the scoreboard page and reloads the display.
+ * @param {number} direction - 1 for next page, -1 for previous page.
+ */
+function changeScoreboardPage(direction) {
+    currentPage += direction;
+    // We pass null for rank/percent because we only care about pagination.
+    // We use the global _lastGameDidWin state.
+    showScoreboard(null, null, currentPage, _lastGameDidWin);
+}
+
 
 /**
  * Helper for rank suffix (1st, 2nd, 3rd, 4th, etc.)
@@ -47,26 +78,31 @@ function initScoreboardUI(service, playerRef, tableBody, pagination, message) {
 
 
 /**
- * Changes the scoreboard page and reloads the display.
- * @param {number} direction - 1 for next page, -1 for previous page.
- */
-function changeScoreboardPage(direction) {
-    currentPage += direction;
-    // We pass null for rank/percent because we only care about pagination.
-    // NOTE: showScoreboard must be exposed globally or main.js must pass a reference
-    // Since we rely on global/window functions for flow, we'll keep showScoreboard defined here.
-    showScoreboard(null, null, currentPage);
-}
-
-/**
  * Fetches and displays a page of the scoreboard.
  * @param {number} playerRank - The rank of the score just submitted (if called post-game).
  * @param {string} playerPercent - The percentile message (e.g., "6.0").
  * @param {number} page - The page number to fetch.
+ * @param {boolean} didWin - CRITICAL: True if the player won the game/level, false if Game Over.
  */
-async function showScoreboard(playerRank, playerPercent, page) {
+async function showScoreboard(playerRank, playerPercent, page, didWin = true) {
     // Requires main.js function: showScreen('scoreboardScreen');
-    window.showScreen('scoreboardScreen'); 
+    window.showScreen('scoreboardScreen');
+    _lastGameDidWin = didWin;
+    _controlReturnButtonVisibility(); // Run the check here
+    
+    // 🚨 CRITICAL FIX: Select the specific button you want to control. 
+    // This button is on the scoreboardScreen and its click action is to show 'levelComplete'.
+    const returnToSummaryBtn = document.querySelector('#scoreboardScreen button[onclick*="levelComplete"]');
+    
+    if (returnToSummaryBtn) {
+        // If the player LOST (didWin === false), HIDE the return button.
+        // Otherwise (didWin === true, for manual view or win), SHOW the button.
+        if (didWin === false) {
+            returnToSummaryBtn.style.display = 'none';
+        } else {
+            returnToSummaryBtn.style.display = 'inline-block'; // Use inline-block or whatever default display it needs
+        }
+    }
     
     try {
         const data = await apiService.getScores(page);
@@ -105,9 +141,9 @@ async function showScoreboard(playerRank, playerPercent, page) {
         scoreboardPagination.innerHTML = `
             <button onclick="changeScoreboardPage(-1)" ${data.currentPage <= 1 ? 'disabled' : ''}>&lt;-</button>
             Page ${data.currentPage}/${data.totalPages}
-            <button onclick="changeScoreboardPage(1)" ${data.currentPage >= data.totalPages ? 'disabled' : ''}>-&gt;</button>
+            <button onclick="changeScoreboardPage(1)" ${data.currentPage >= data.totalPages ? 'disabled' : ''}>-></button>
         `;
-
+        
     } catch (error) {
         console.error("Failed to fetch scoreboard:", error);
         scoreboardTableBody.innerHTML = `<tr><td colspan="4">Error loading scores: ${error.message}</td></tr>`;
@@ -211,33 +247,25 @@ function formatTimeForSubmission(ms) {
  */
 async function endGameLogic(didWin, scoreManager, gameState, returnToHomeCallback) {
     console.log("✅ endGameLogic called. didWin =", didWin);
-    
     // 1. CAPTURE FINAL DATA FIRST
     const finalScore = scoreManager.getFinalScore();
-    
-    // 🚨 CRITICAL FIX: Ensure this returns the TOTAL cumulative milliseconds.
     const totalGameTimeMs = scoreManager.getTimeForSubmission(); 
-    
-    // 2. NEW FIX: Format the total time into the "MM:SS" string required by the Go API.
     const finalTime = formatTimeForSubmission(totalGameTimeMs); 
     
-    // 3. NOW STOP THE TIMER
+    // 2. NOW STOP THE TIMER
     scoreManager.stopTimeUpdate(); 
-    gameState.setState("postGame");
-    
+    gameState.setState("postGame"); 
+    _lastGameDidWin = didWin; 
     // 3. Request player's name using the new modal
-    // Await the result of the modal interaction
     let name = await requestPlayerName();
-    
-    // Update the global reference used by the scoreboard UI
     playerName = name;
 
     // 4. Submit score and then show scoreboard
     apiService.submitScore(playerName, finalScore, finalTime)
         .then(response => {
-            // response contains { rank, topPercent }
             currentPage = 1; 
-            return showScoreboard(response.rank, response.topPercent, 1);
+            // Pass the state to the initial show
+            return showScoreboard(response.rank, response.topPercent, 1, _lastGameDidWin); 
         })
         .catch(error => {
             console.error("Failed to submit score or load scoreboard:", error);

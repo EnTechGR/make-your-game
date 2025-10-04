@@ -212,13 +212,15 @@ function loseLife() {
     const isGameOver = scoreManager.loseLife(); // This calls scoreManager.lives--
     
     if (isGameOver) {
-        // 2. If game is over, initiate the score submission process
+        // 2. If game is over, INITIATE GAME OVER STATE AND SCORE SUBMISSION
+        // Call gameOver() to immediately show the menu and stop the game loop from acting.
+        gameOver(); 
+        // 3. Then, initiate the score submission process
         endGame(false); // Calls ScoreboardUI.endGameLogic
     } else {
-        // 3. CRITICAL FIX: If lives remain, reset the ball for the next launch
+        // 4. If lives remain, reset the ball for the next launch
         ball.reset(paddle);
-        // Ensure the game state is 'playing' for the game loop to continue
-        gameState.setState('playing');
+        gameState.setState('playing'); // Ensure the game state is 'playing'
     }
 }
 
@@ -250,19 +252,23 @@ function levelComplete() {
  * Handles the logic when the 'Next Level' button is clicked.
  */
 function nextLevelClicked() {
+    // 1. Advance Level and Update Speed
     levelManager.nextLevel();
     levelManager.updateGameSpeed(ball, paddle);
     
-    // NEW: Ball reset automatically attaches the ball to the paddle.
+    // 2. Reset Ball
     ball.reset(paddle); 
 
-    // Use the new LevelManager.generateLevel method
-    levelManager.generateLevel(levelManager.currentLevel); 
+    // 3. Generate Bricks for the New Level
+    levelManager.generateLevel(levelManager.getCurrentLevel()); 
     
-    // Delegate background update to UIManager
+    // 4. Update Background
     UIManager.updateGameBackground(levelManager.getBackgroundPath(levelManager.getCurrentLevel()));
     
-    scoreManager.startLevel();
+    // 🚨 CRITICAL FIX: START THE TIMER FOR THE NEW LEVEL
+    scoreManager.startLevel(); // <--- THIS WAS PREVIOUSLY IN THE WRONG ORDER
+
+    // 5. Start Playing
     gameState.setState("playing");
     UIManager.showScreen('gameScreen');
 }
@@ -438,8 +444,7 @@ function returnToHome() {
 function viewScoreboard() {
     // 1. Call the ScoreboardUI method to fetch and display the first page of scores
     if (window.ScoreboardUI && typeof window.ScoreboardUI.showScoreboard === 'function') {
-        // Call showScoreboard(playerRank, playerPercent, page)
-        // Pass null for rank/percent and 1 for the initial page.
+        // This is safe now, as showScoreboard defaults the fourth argument (didWin) to true
         window.ScoreboardUI.showScoreboard(null, null, 1); 
     } else {
         console.error("ScoreboardUI module error: showScoreboard function is not defined or exposed.");

@@ -128,6 +128,18 @@ class ScoreManager {
         console.warn("ScoreManager: getTotalGameTimeMs getter is missing. Game time submission will be 0.");
         return 0; 
     }
+
+    reset() {
+        this.stopTimeUpdate();
+        
+        this.score = 0;
+        this.lives = 3; // ✅ Ensure lives are reset to the starting value
+        this.timeBonus = 0;
+        this.pausedTime = 0;
+        
+        this.updateScoreDisplay();
+        this.updateTimeDisplay();
+    }
     
     updateScoreDisplay() {
         this.scoreElement.textContent = `Score: ${this.score}`;
