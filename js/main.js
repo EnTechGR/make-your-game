@@ -23,6 +23,8 @@ let fps = 0;
 
 // CRITICAL: Global variable for Fixed Time Step
 let timeAccumulator = 0; 
+let gameTimeElapsed = 0; // Tracks total playing time in milliseconds
+let nextSpeedIncreaseTime = GAME_CONSTANTS.BALL_SPEED_INCREASE_INTERVAL;
 
 
 function gameLoop(currentTime) {
@@ -44,10 +46,22 @@ function gameLoop(currentTime) {
             resumeGame();
         }
     }
-    
+    let interpolationFactor = 0;
     // 4. Fixed Time Step Logic (Only runs if playing)
     if (gameState.isPlaying()) {
         timeAccumulator += cappedDeltaTime;
+        
+        // --- NEW BALL SPEED INCREASE LOGIC (Updates based on real time) ---
+        gameTimeElapsed += cappedDeltaTime;
+        
+        if (gameTimeElapsed >= nextSpeedIncreaseTime) {
+            if (ball) { 
+                ball.increaseSpeed(); 
+                // Set the next trigger time for the following interval
+                nextSpeedIncreaseTime += GAME_CONSTANTS.BALL_SPEED_INCREASE_INTERVAL; 
+            }
+        }
+        // -------------------------------------------------------------------
         
         // Define the fixed physics step
         const fixedStep = GAME_CONSTANTS.FRAME_TIME;
@@ -57,16 +71,27 @@ function gameLoop(currentTime) {
             updateGame(fixedStep); // Pass the FIXED step size to game logic
             timeAccumulator -= fixedStep;
         }
+        interpolationFactor = timeAccumulator / fixedStep; 
+
     } else if (gameState.isPaused()) {
         // CRITICAL PAUSE FIX: Clear accumulator to prevent game logic from "catching up" on unpause
         timeAccumulator = 0; 
+        
+        // NEW: Also prevent the ball speed timer from advancing while paused
+        // Subtract the time that elapsed during the paused frame.
+        gameTimeElapsed -= cappedDeltaTime; 
+        // Ensure it doesn't drop below the previous interval
+        if (gameTimeElapsed < nextSpeedIncreaseTime - GAME_CONSTANTS.BALL_SPEED_INCREASE_INTERVAL) {
+             gameTimeElapsed = nextSpeedIncreaseTime - GAME_CONSTANTS.BALL_SPEED_INCREASE_INTERVAL;
+        }
+        interpolationFactor = 0;
     }
 
     // --- Rendering Step (Runs once per requestAnimationFrame call) ---
     // Render is typically only needed if we are playing or paused and want to show the pause screen overlay
     if (gameState.isPlaying() || gameState.isPaused()) {
-        // Assuming renderVisuals() handles the rendering based on current state
-        renderVisuals();
+        // 🚨 CRITICAL FIX: Pass the interpolation factor to the visual renderer
+        renderVisuals(interpolationFactor);
     }
     
     // 5. FPS monitoring (tracks the actual render FPS)
@@ -88,9 +113,13 @@ function gameLoop(currentTime) {
  * NEW FUNCTION: Handles all DOM/visual updates once per RAF call.
  * This separates costly visual operations from the physics loop.
  */
-function renderVisuals() {
-    // This is the only place scoreManager.render() is called now.
+function renderVisuals(interpolationFactor) { // NEW parameter
     scoreManager.render(); 
+    
+    // NEW: Tell the ball to render its interpolated position
+    if (ball) {
+        ball.render(interpolationFactor);
+    }
 }
 
 // inside main.js
@@ -103,22 +132,19 @@ function updateGame(deltaTime) {
     
     // 2. Handle Ball State
     if (ball.getIsAttached()) {
-        // The ball must actively track the paddle's position every frame
         ball.positionOnPaddle(paddle);
-        
-        // Check for ball release input
         if (inputHandler.isSpacebarJustPressed()) {
-            ball.release();
+            ball.launch(0); 
         }
     } else {
-        // If NOT attached, update the ball's movement and check collisions
-        ball.update(deltaTime);
+        ball.update(deltaTime); 
         ball.checkPaddleCollision(paddle);
     }
     
     // Check brick collisions
+    // CRITICAL FIX: These are correctly initialized to null/false
     let hitBrick = null;
-    let brickDestroyed = false;
+    let brickDestroyed = false; 
 
     // --- Use the authoritative O(1) list from the pool ---
     const activeBricksList = brickPool.getActiveBricks(); 
@@ -128,11 +154,14 @@ function updateGame(deltaTime) {
         const brick = activeBricksList[i];
         if (brick.checkCollision(ball)) {
             hitBrick = brick;
-            brickDestroyed = hitBrick.hit(); // hit() sets brick.isDestroyed = true
+            // The hit() method correctly sets the state of the brick
+            brickDestroyed = hitBrick.hit(); 
             break; // Only process one collision per fixed step
         }
     }
     
+    // 🚨 CRITICAL: Collision Response and Level Check
+    // This entire block safely runs ONLY if hitBrick is not null.
     if (hitBrick) {
         // Simple collision response - reverse ball's Y velocity
         ball.vy = -ball.vy;
@@ -140,16 +169,21 @@ function updateGame(deltaTime) {
         if (brickDestroyed) {
             // Return the brick to the pool manager.
             brickPool.returnBrick(hitBrick); 
-        }
-        
-        // Check for level completion
-        if (activeBricksList.length === 0) {
-            levelComplete();
+            
+            // CRITICAL FIX: The check for level completion MUST happen 
+            // AFTER the brick is returned to the pool, updating the list length.
+            if (activeBricksList.length === 0) {
+                 levelComplete();
+            }
         }
     }
 
     // Check if ball is out of bounds (lose life condition)
     if (ball.isOutOfBounds()) {
+        // The loseLife() function now handles the entire loss logic internally:
+        // - It checks if the game is over.
+        // - If yes, it calls endGame(false).
+        // - If no, it calls ball.reset(paddle).
         loseLife();
     }
 }
@@ -169,16 +203,23 @@ function resumeGame() {
     //console.log("Game resumed");
 }
 
+/**
+ * Handles the logic for losing a single life.
+ * @returns {void}
+ */
 function loseLife() {
-    const gameOver = scoreManager.loseLife();
-    if (gameOver) {
-        // REPLACE: scoreManager.stopTimeUpdate(); gameState.setState("gameOver"); menu.show("gameOver");
-        // NEW: Use centralized endGame logic
-        endGame(false); 
-    } else {
-        // NEW: Ball reset automatically attaches the ball to the paddle.
-        ball.reset(paddle);
-    }
+    // 1. Ask ScoreManager to decrement life and check if game is over
+    const isGameOver = scoreManager.loseLife(); // This calls scoreManager.lives--
+    
+    if (isGameOver) {
+        // 2. If game is over, initiate the score submission process
+        endGame(false); // Calls ScoreboardUI.endGameLogic
+    } else {
+        // 3. CRITICAL FIX: If lives remain, reset the ball for the next launch
+        ball.reset(paddle);
+        // Ensure the game state is 'playing' for the game loop to continue
+        gameState.setState('playing');
+    }
 }
 
 function gameOver() {
@@ -246,26 +287,41 @@ function restartGame() {
 }
 
 window.addEventListener("load", () => {
-    // Initialize API Service
-    apiService = new APIService('http://localhost:8080'); 
-
-    // Initialize UIManager and give it the API and the global callbacks
-    UIManager.setCallbacks(startGame, returnToHome);
-    UIManager.init(apiService, playerName); 
-    
-    // The rest of the event listener logic is now simpler:
-
-    // Initialize basic game components
     try {
+        // --- 1. Initialize API Service ---
+        apiService = new APIService('http://localhost:8080');
+
+        // --- 2. Initialize UIManager ---
+        UIManager.setCallbacks(startGame, returnToHome);
+        UIManager.init(apiService, playerName);
+
+        // --- 3. Initialize ScoreboardUI (CRITICAL) ---
+        const tableBody = document.getElementById("scoreboardTableBody");
+        const pagination = document.getElementById("scoreboardPagination");
+        const message = document.getElementById("scoreboardMessage");
+
+        if (!tableBody || !pagination || !message) {
+            console.error("ScoreboardUI initialization failed: missing DOM elements");
+        } else {
+            ScoreboardUI.init(apiService, playerName, tableBody, pagination, message);
+            console.log("✅ ScoreboardUI initialized successfully");
+        }
+
+        // --- 4. Initialize core game components ---
         gameState = new GameState();
         menu = new Menu();
-        // Initialize GameScreen globally, components will be appended here.
-        gameScreen = new GameScreen(); 
+        gameScreen = new GameScreen();
+
+        console.log("✅ Game initialized successfully");
+
     } catch (error) {
-        console.error("Failed to initialize game:", error);
-        document.body.innerHTML = "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
+        console.error("❌ Failed to initialize game:", error);
+        document.body.innerHTML =
+            "<div style='color: white; text-align: center; padding: 50px;'>Game failed to load. Please check console for details.</div>";
     }
 });
+
+
 
 function showScreen(screenId) {
     document.querySelectorAll('.screen').forEach(screen => {
@@ -359,6 +415,16 @@ function returnToHome() {
     levelManager.clearBricks(); 
     levelManager.reset();
     scoreManager.reset(); 
+
+    // NEW: Reset time tracking for speed-up logic
+    gameTimeElapsed = 0;
+    nextSpeedIncreaseTime = GAME_CONSTANTS.BALL_SPEED_INCREASE_INTERVAL;
+
+    if (ball) {
+        const defaultVx = GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.X;
+        const defaultVy = GAME_CONSTANTS.BALL_DEFAULT_VELOCITY.Y;
+        ball.currentSpeedMagnitude = Math.sqrt(defaultVx * defaultVx + defaultVy * defaultVy);
+    }
     
     // Hide menus and show home screen
     menu.hide();
@@ -381,7 +447,11 @@ function hideInstructions() {
  * @param {boolean} didWin - True if the player won all levels.
  */
 function endGame(didWin) {
-    // Delegate the entire complex logic to the new module
-    ScoreboardUI.endGameLogic(didWin, scoreManager, gameState, returnToHome);
+    try {
+        ScoreboardUI.endGameLogic(didWin, scoreManager, gameState, returnToHome);
+    } catch (error) {
+        console.error("Error during endGame:", error);
+    }
 }
+
 

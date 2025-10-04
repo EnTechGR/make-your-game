@@ -48,6 +48,9 @@ const GAME_CONSTANTS = {
     X: 390, // Center of screen - half ball size (800/2 - 20/2)
     Y: 540, // Above the paddle
   },
+  BALL_SPEED_INCREASE_INTERVAL: 300000, // Increase speed every 30 seconds (in ms)
+  BALL_SPEED_INCREASE_FACTOR: 1.1,     // Increase speed by 10% (x1.1)
+  BALL_MAX_SPEED: 800,
   BALL_SPRITE_POSITION: { x: 2, y: 82 },
 
   // Assets

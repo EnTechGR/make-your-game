@@ -272,18 +272,19 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
 /* ---------------------------------------------------- */
 
 .modal {
-    /* CRITICAL FIX: Ensure modal covers everything when displayed by JS */
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.85);
-    z-index: 500; 
-    /* This must remain 'display: none;' for JS control */
-    display: none; 
-    justify-content: center;
-    align-items: center;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  z-index: 9999; /* ✅ critical: on top of all game elements */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
 .modal-content {
@@ -307,6 +308,21 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
     text-align: left;
     margin-bottom: 15px;
     line-height: 1.5;
+}
+#nameEntryModal {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+#nameEntryModal.visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+.modal.visible {
+  visibility: visible;
+  opacity: 1;
 }
 
 .close {
@@ -366,4 +382,38 @@ button:hover, .menu-button:hover, #nextLevelBtn:hover {
     /* Use existing button styles */
     min-width: 200px;
     margin: 10px;
+}
+
+/* ---------------------------------------------------- */
+/* 9. SCOREBOARD NAME INPUT MODAL STYLES (NEW)          */
+/* ---------------------------------------------------- */
+
+#playerNameInput {
+    width: 80%;
+    padding: 10px 15px;
+    margin: 15px 0 10px 0;
+    border: 2px solid #3c0080; /* Match game border color */
+    border-radius: 5px;
+    background-color: #1a1a2e; /* Dark background */
+    color: #ffcc00; /* Yellow text for contrast */
+    font-size: 1.1em;
+    text-align: center;
+    transition: all 0.2s;
+    box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+}
+
+#playerNameInput::placeholder {
+    color: #6a6a80;
+}
+
+#playerNameInput:focus {
+    outline: none;
+    border-color: #ffcc00; /* Highlight focus with game accent color */
+    box-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+}
+
+#nameEntryMessage {
+    color: #e0e0e0;
+    font-size: 1.1em;
+    margin-bottom: 5px;
 }

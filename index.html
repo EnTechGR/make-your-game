@@ -107,5 +107,19 @@
             <button onclick="hideInstructions()" class="secondary-btn">Got It!</button>
         </div>
     </div>
+    <div id="nameEntryModal" class="modal">
+    <div class="modal-content">
+        <span id="closeNameModal" class="close">&times;</span>
+        <h2>Game Over! 🕹️</h2>
+        <p id="nameEntryMessage">Enter your name for the Global Scoreboard:</p>
+        
+        <input type="text" id="playerNameInput" placeholder="Your Name (up to 15 chars)" maxlength="15">
+        
+        <div class="button-container" style="margin-top: 15px;">
+            <button id="submitScoreBtn" class="primary-btn">Submit Score</button>
+            <button id="cancelScoreBtn" class="secondary-btn">Play as Anonymous</button>
+        </div>
+    </div>
+</div>
 </body>
 </html>
