@@ -186,9 +186,7 @@ curl http://localhost:8080/health
 #### Submit a New Score
 
 ```
-curl -X POST http://localhost:8080/scores\
--H "Content-Type: application/json"\
--d '{"name": "DemoPlayer", "score": 9999, "time": "01:23"}'
+curl -X POST http://localhost:8080/scores -H "Content-Type: application/json" -d '{"name": "DemoPlayer", "score": 9999, "time": "01:23"}'
 
 ```
 
@@ -196,6 +194,7 @@ curl -X POST http://localhost:8080/scores\
 
 ```
 curl -X GET "http://localhost:8080/scores"
+curl -X GET "http://localhost:8080/scores?page=1"
 
 ```
 
