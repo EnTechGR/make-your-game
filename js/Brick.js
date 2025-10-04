@@ -34,18 +34,21 @@ class Brick {
     this.element.style.backgroundRepeat = "no-repeat";
     this.element.style.imageRendering = "pixelated";
     
-    // PERFORMANCE: Hint to the browser that this element will be transforming
-    this.element.style.willChange = 'transform'; 
-
-    this.updatePosition();
-    this.updateSprite();
+    // CRITICAL FIX: Add translate3d(0, 0, 0) to force GPU layer promotion
+    this.element.style.transform = "translate3d(0, 0, 0)"; 
   }
 
   /**
    * CRITICAL PERFORMANCE CHANGE: Use CSS transform for GPU-accelerated placement.
    */
   updatePosition() {
-    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
+    this.element.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+  }
+
+  show() {
+      this.updatePosition(); 
+      this.element.style.visibility = 'visible';
+      this.isDestroyed = false;
   }
   
   updateSprite() {

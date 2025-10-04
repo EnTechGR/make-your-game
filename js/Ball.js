@@ -35,27 +35,25 @@ class Ball {
 
     this.element.style.zIndex = "1000";
 
-    this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;
-    this.element.style.backgroundRepeat = "no-repeat";
-    this.element.style.imageRendering = "pixelated";
+    this.element.style.transform = "translate3d(0, 0, 0)"; 
     
-    // PERFORMANCE: Hint to the browser that this element will be transforming
-    this.element.style.willChange = 'transform'; 
+    this.element.style.backgroundImage = `url(${GAME_CONSTANTS.ASSETS.SPRITE_SHEET})`;
+    this.element.style.backgroundRepeat = "no-repeat"; // Ensure sprite doesn't tile
 
-    const sprite = GAME_CONSTANTS.BALL_SPRITE_POSITION;
-    this.element.style.backgroundPosition = `-${sprite.x}px -${sprite.y}px`;
-
-    //console.log("Ball created at position:", this.x, this.y);
-    //console.log("Ball sprite position:", sprite);
-
-    this.updatePosition();
+    // CRITICAL NEW FIX: Set the correct sprite sheet offset
+    const spritePos = GAME_CONSTANTS.BALL_SPRITE_POSITION;
+    this.element.style.backgroundPosition = `-${spritePos.x}px -${spritePos.y}px`;
+    
+    // Set the ball element's size if it wasn't already set
+    this.element.style.width = this.size + "px";
+    this.element.style.height = this.size + "px";
   }
 
   /**
    * CRITICAL PERFORMANCE CHANGE: Use CSS transform for GPU-accelerated movement.
    */
   updatePosition() {
-    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
+    this.element.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
   }
 
   update(deltaTime) {
