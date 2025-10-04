@@ -362,6 +362,7 @@ function startGame() {
 
         // Initialize score manager
         scoreManager = new ScoreManager();
+        scoreManager.getTotalGameTimeMs = () => gameTimeElapsed;
         scoreManager.addToGameScreen(gameScreen);
 
         // Set up menu
@@ -436,14 +437,15 @@ function returnToHome() {
  */
 function viewScoreboard() {
     // 1. Call the ScoreboardUI method to fetch and display the first page of scores
-    if (window.ScoreboardUI && window.ScoreboardUI.loadScoreboardPage) {
-        window.ScoreboardUI.loadScoreboardPage(1); 
+    if (window.ScoreboardUI && typeof window.ScoreboardUI.showScoreboard === 'function') {
+        // Call showScoreboard(playerRank, playerPercent, page)
+        // Pass null for rank/percent and 1 for the initial page.
+        window.ScoreboardUI.showScoreboard(null, null, 1); 
     } else {
-        console.error("ScoreboardUI module not ready for data load.");
+        console.error("ScoreboardUI module error: showScoreboard function is not defined or exposed.");
+        // Fallback to just showing the screen if the module is broken
+        UIManager.showScreen('scoreboardScreen');
     }
-    
-    // 2. Switch the screen to the scoreboard view
-    UIManager.showScreen('scoreboardScreen');
 }
 
 // js/main.js (UPDATED endGame function)

@@ -113,13 +113,20 @@ class ScoreManager {
     }
 
     /**
-     * Returns the current elapsed time formatted for the Scoreboard API.
-     * This is the method main.js will call before submitting the score.
-     * @returns {string} Time formatted as "MM:SS".
+     * Returns the current total game time in milliseconds, which is correctly
+     * tracked in the main game loop's global 'gameTimeElapsed' variable.
+     * @returns {number} Total accumulated time in milliseconds.
      */
     getTimeForSubmission() {
-        const totalSeconds = this.getElapsedTime();
-        return this._formatTime(totalSeconds);
+        // 🚨 CRITICAL FIX: Use the method injected by main.js to retrieve 
+        // the total, accumulated time in milliseconds.
+        if (typeof this.getTotalGameTimeMs === 'function') {
+            return this.getTotalGameTimeMs();
+        }
+        
+        // Fallback: If the getter wasn't injected, return 0.
+        console.warn("ScoreManager: getTotalGameTimeMs getter is missing. Game time submission will be 0.");
+        return 0; 
     }
     
     updateScoreDisplay() {

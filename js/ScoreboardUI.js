@@ -173,6 +173,32 @@ function requestPlayerName() {
     });
 }
 
+/**
+ * Converts time in milliseconds to the MM:SS string format.
+ * Includes a check for invalid input to prevent NaN errors.
+ * * @param {number} ms - Time in milliseconds.
+ * @returns {string} Formatted time string (e.g., "01:30").
+ */
+function formatTimeForSubmission(ms) {
+    // 🚨 CRITICAL FIX: Check if ms is a valid, non-negative number
+    if (typeof ms !== 'number' || ms < 0 || isNaN(ms)) {
+        // Return a default, valid time string
+        return "00:00"; 
+    }
+    
+    // 1. Convert milliseconds to total seconds
+    const totalSeconds = Math.round(ms / 1000); 
+
+    // 2. Calculate minutes and remaining seconds
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+
+    // 3. Format with leading zeros
+    const formattedMinutes = String(minutes).padStart(2, '0');
+    const formattedSeconds = String(seconds).padStart(2, '0');
+
+    return `${formattedMinutes}:${formattedSeconds}`;
+}
 
 
 /**
@@ -185,11 +211,17 @@ function requestPlayerName() {
  */
 async function endGameLogic(didWin, scoreManager, gameState, returnToHomeCallback) {
     console.log("✅ endGameLogic called. didWin =", didWin);
+    
     // 1. CAPTURE FINAL DATA FIRST
     const finalScore = scoreManager.getFinalScore();
-    const finalTime = scoreManager.getTimeForSubmission(); 
     
-    // 2. NOW STOP THE TIMER
+    // 🚨 CRITICAL FIX: Ensure this returns the TOTAL cumulative milliseconds.
+    const totalGameTimeMs = scoreManager.getTimeForSubmission(); 
+    
+    // 2. NEW FIX: Format the total time into the "MM:SS" string required by the Go API.
+    const finalTime = formatTimeForSubmission(totalGameTimeMs); 
+    
+    // 3. NOW STOP THE TIMER
     scoreManager.stopTimeUpdate(); 
     gameState.setState("postGame");
     
