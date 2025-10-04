@@ -9,8 +9,19 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
+	"strings"
+	"sync"
+)
+
+const pageSize = 5
+
+var (
+	scores   []ScoreEntry
+	mu       sync.Mutex
+	dataFile = "scores.json"
 )
 
 // ScoreEntry defines the structure for storing each score record.
@@ -21,12 +32,14 @@ type ScoreEntry struct {
 	// Rank is not stored in the file; it's calculated on request.
 }
 
-// Global variable to hold all scores in memory for fast operations.
-var scores []ScoreEntry
-
-const dataFile = "scores.json"
-
 // --- Utility Functions ---
+
+// sanitizeInput cleans user inputs to prevent injection and formatting issues.
+func sanitizeInput(input string) string {
+	input = strings.TrimSpace(input)
+	re := regexp.MustCompile(`[^a-zA-Z0-9 _\-\.\']`) // Allow basic safe characters
+	return re.ReplaceAllString(input, "")
+}
 
 // loadScores reads all scores from the JSON file into the global 'scores' slice.
 func loadScores() {
@@ -52,20 +65,28 @@ func loadScores() {
 
 // saveScores writes the current state of the global 'scores' slice to the JSON file.
 func saveScores() {
-	// Sort before saving for consistency, though GET will re-sort.
-	sort.Slice(scores, func(i, j int) bool {
-		return scores[i].Score > scores[j].Score // Descending Score order
-	})
+    mu.Lock()
+    defer mu.Unlock()
 
-	data, err := json.MarshalIndent(scores, "", "  ")
-	if err != nil {
-		log.Println("Error marshalling scores: ", err)
-		return
-	}
-	err = ioutil.WriteFile(dataFile, data, 0644)
-	if err != nil {
-		log.Println("Error writing scores file: ", err)
-	}
+    sort.Slice(scores, func(i, j int) bool {
+        return scores[i].Score > scores[j].Score
+    })
+
+    data, err := json.MarshalIndent(scores, "", "  ")
+    if err != nil {
+        log.Println("Error marshalling scores:", err)
+        return
+    }
+
+    tempFile := dataFile + ".tmp"
+    if err := os.WriteFile(tempFile, data, 0644); err != nil {
+        log.Println("Error writing temp scores file:", err)
+        return
+    }
+
+    if err := os.Rename(tempFile, dataFile); err != nil {
+        log.Println("Error replacing scores file:", err)
+    }
 }
 
 // calculateRankData calculates the rank and percentile for a specific score.
@@ -116,44 +137,46 @@ func calculateRankData(newScore int) (int, float64) {
 
 // postScoreHandler handles POST requests to submit a new score.
 func postScoreHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+    if r.Method != http.MethodPost {
+        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+        return
+    }
 
-	var newEntry ScoreEntry
-	if err := json.NewDecoder(r.Body).Decode(&newEntry); err != nil {
-		http.Error(w, "Invalid request payload", http.StatusBadRequest)
-		return
-	}
+    r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+    defer r.Body.Close()
 
-	// Basic validation
-	if newEntry.Name == "" || newEntry.Score < 0 {
-		http.Error(w, "Invalid score data", http.StatusBadRequest)
-		return
-	}
+    var newEntry ScoreEntry
+    if err := json.NewDecoder(r.Body).Decode(&newEntry); err != nil {
+        http.Error(w, "Invalid request payload", http.StatusBadRequest)
+        return
+    }
 
-	// Add the new score to the in-memory list
-	scores = append(scores, newEntry)
+    newEntry.Name = sanitizeInput(newEntry.Name)
+    newEntry.Time = sanitizeInput(newEntry.Time)
+    if newEntry.Name == "" || newEntry.Score < 0 {
+        http.Error(w, "Invalid score data", http.StatusBadRequest)
+        return
+    }
 
-	// Save the updated list to the file (critical for persistence)
-	saveScores()
+    // Append safely
+    mu.Lock()
+    scores = append(scores, newEntry)
+    mu.Unlock()
 
-	// Calculate and return the new entry's rank and percentile
-	rank, topPercent := calculateRankData(newEntry.Score)
+    // Save safely (saveScores() should NOT lock again)
+    saveScores()
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
+    rank, topPercent := calculateRankData(newEntry.Score)
 
-	response := map[string]interface{}{
-		"status":     "success",
-		"rank":       rank,
-		"topPercent": fmt.Sprintf("%.1f", topPercent), // e.g., "6.0"
-	}
-	json.NewEncoder(w).Encode(response)
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusCreated)
+    json.NewEncoder(w).Encode(map[string]interface{}{
+        "status":     "success",
+        "rank":       rank,
+        "topPercent": fmt.Sprintf("%.1f", topPercent),
+    })
 }
 
-const pageSize = 5
 
 // getScoresHandler handles GET requests to retrieve paginated scoreboard data.
 func getScoresHandler(w http.ResponseWriter, r *http.Request) {
@@ -223,32 +246,34 @@ func getScoresHandler(w http.ResponseWriter, r *http.Request) {
 
 // corsMiddleware is a simple middleware to allow cross-origin requests from the client.
 func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*") // IMPORTANT for client-side AJAX
-		w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        // Prefer explicit allowed origin for security
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+        w.Header().Set("X-Content-Type-Options", "nosniff")
+        w.Header().Set("X-Frame-Options", "DENY")
+        w.Header().Set("X-XSS-Protection", "1; mode=block")
 
-		// Handle preflight requests
-		if r.Method == "OPTIONS" {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
+        if r.Method == "OPTIONS" {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
 
-		next.ServeHTTP(w, r)
-	})
+        next.ServeHTTP(w, r)
+    })
 }
-
 // scoresHandler directs the request to the correct function based on HTTP method.
 func scoresHandler(w http.ResponseWriter, r *http.Request) {
-    switch r.Method {
-    case http.MethodPost:
-        postScoreHandler(w, r)
-    case http.MethodGet:
-        getScoresHandler(w, r)
-    default:
-        // Respond to any other method (PUT, DELETE, HEAD) with Method Not Allowed.
-        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-    }
+	switch r.Method {
+	case http.MethodPost:
+		postScoreHandler(w, r)
+	case http.MethodGet:
+		getScoresHandler(w, r)
+	default:
+		// Respond to any other method (PUT, DELETE, HEAD) with Method Not Allowed.
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
 }
 
 func main() {
@@ -259,7 +284,7 @@ func main() {
 	router := http.NewServeMux()
 	//router.HandleFunc("/scores", postScoreHandler)
 	//router.HandleFunc("/scores", getScoresHandler)
-	 router.HandleFunc("/scores", scoresHandler)
+	router.HandleFunc("/scores", scoresHandler)
 
 	// Add a simple health check route
 	router.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
