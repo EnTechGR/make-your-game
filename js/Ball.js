@@ -33,7 +33,7 @@ class Ball {
 
   // CRITICAL: Used by the physics loop to set the ball's calculated position
   setPhysicsPosition() {
-    this.element.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+    this.element.style.transform = `translate3d(${Math.floor(this.x)}px, ${Math.floor(this.y)}px, 0)`;
   }
 
   // CRITICAL: Used by the renderVisuals loop to draw the interpolated position
@@ -47,7 +47,7 @@ class Ball {
       const visualX = this.prevX + (this.x - this.prevX) * alpha;
       const visualY = this.prevY + (this.y - this.prevY) * alpha;
       
-      this.element.style.transform = `translate3d(${visualX}px, ${visualY}px, 0)`;
+      this.element.style.transform = `translate3d(${Math.floor(visualX)}px, ${Math.floor(visualY)}px, 0)`;
   }
 
   // CRITICAL: Runs in the fixed time step loop for physics updates
@@ -70,10 +70,9 @@ class Ball {
     if (this.x <= 0) {
       this.x = 0;
       this.vx = Math.abs(this.vx);
-    }
-
-    if (this.x >= this.gameScreenWidth - this.size) {
-      this.x = this.gameScreenWidth - this.size;
+    }const max_x = this.gameScreenWidth - this.size - (2 * GAME_CONSTANTS.SCREEN_BORDER_WIDTH) - 1;
+    if (this.x >= max_x) {
+      this.x = max_x;
       this.vx = -Math.abs(this.vx);
     }
 

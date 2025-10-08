@@ -158,7 +158,7 @@ class LevelManager {
         };
     }
 
-    getBackgroundPath(level = null) {
+    getBackgroundPath = (level = null) => {
         const targetLevel = level || this.currentLevel;
         return GAME_CONSTANTS.BACKGROUNDS[targetLevel];
     }

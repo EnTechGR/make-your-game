@@ -20,6 +20,11 @@
     "time": "04:17"
   },
   {
+    "name": "eee",
+    "score": 37969,
+    "time": "03:54"
+  },
+  {
     "name": "test2",
     "score": 35900,
     "time": "03:49"
@@ -40,6 +45,11 @@
     "time": "00:00"
   },
   {
+    "name": "Anonymous",
+    "score": 17417,
+    "time": "02:02"
+  },
+  {
     "name": "Me",
     "score": 15810,
     "time": "NaN:NaN"
@@ -57,12 +67,17 @@
   {
     "name": "DemoPlayer2",
     "score": 9999,
-    "time": "123"
+    "time": "0123"
   },
   {
     "name": "DemoPlayer2",
     "score": 9999,
-    "time": "0123"
+    "time": "123"
+  },
+  {
+    "name": "DemoPlayer",
+    "score": 9999,
+    "time": "01:23"
   },
   {
     "name": "DemoPlayer1",
@@ -73,11 +88,6 @@
     "name": "DemoPlayer",
     "score": 9999,
     "time": "0123"
-  },
-  {
-    "name": "DemoPlayer",
-    "score": 9999,
-    "time": "01:23"
   },
   {
     "name": "Marinos",

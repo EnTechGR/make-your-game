@@ -24,6 +24,9 @@ class GameScreen {
     this.element.style.border = `${GAME_CONSTANTS.SCREEN_BORDER_WIDTH}px solid ${GAME_CONSTANTS.SCREEN_BORDER_COLOR}`;
     this.element.style.boxShadow = GAME_CONSTANTS.SCREEN_BOX_SHADOW;
     this.element.style.overflow = "hidden";
+    
+    // ADDED: Explicitly set the background to black
+    this.element.style.backgroundColor = 'black';
   }
 
   appendChild(childElement) {

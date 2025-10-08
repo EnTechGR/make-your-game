@@ -1,8 +1,7 @@
 class Paddle {
   constructor() {
     this.element = null;
-    this.gameScreenWidth = GAME_CONSTANTS.SCREEN_WIDTH;
-
+    this.gameScreenWidth = GAME_CONSTANTS.SCREEN_WIDTH; 
     // Sprite positions for different paddle sizes (from sprite sheet bottom row)
     this.spritePositions = GAME_CONSTANTS.PADDLE_SPRITE_POSITIONS;
 
@@ -58,7 +57,8 @@ class Paddle {
     // 1. Use CSS transform: translate() for high-performance updates.
     // This property only triggers the cheapest 'Composite' step in the
     // browser's rendering pipeline (GPU-accelerated).
-    this.element.style.transform = `translate(${this.x}px, ${this.y}px)`;
+    this.element.style.transform = `translate(${Math.floor(this.x)}px, ${this.y}px)`;
+
     
     // 2. Add will-change to promote the element to its own rendering layer.
     // This is a hint to the browser to prepare for animation.
@@ -87,7 +87,7 @@ class Paddle {
       this.x += this.speed * deltaSeconds;
     }
 
-    this.x = Math.max(0, Math.min(this.x, this.gameScreenWidth - this.getWidth()));
+    this.x = Math.max(0, Math.min(this.x, this.gameScreenWidth - this.getWidth() - (2 * GAME_CONSTANTS.SCREEN_BORDER_WIDTH)));
 
     this.updatePosition();
   }
