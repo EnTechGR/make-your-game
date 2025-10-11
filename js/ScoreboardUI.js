@@ -154,20 +154,34 @@ async function showScoreboard(playerRank, playerPercent, page, didWin = true) {
 
 /**
  * Handles the logic for displaying the name entry modal and waiting for input.
+ * @param {string} contextLabel - The title text to show in the modal (e.g., "Game Over" or "Level Completed!")
  * @returns {Promise<string>} A promise that resolves with the player's name.
  */
-function requestPlayerName() {
+function requestPlayerName(contextLabel = "Game Over!") {
     console.log("🟢 requestPlayerName triggered — showing modal");
+
     return new Promise(resolve => {
         const modal = document.getElementById('nameEntryModal');
         const input = document.getElementById('playerNameInput');
         const submitBtn = document.getElementById('submitScoreBtn');
         const cancelBtn = document.getElementById('cancelScoreBtn');
         const closeBtn = document.getElementById('closeNameModal');
+        const titleElement = modal.querySelector('h2'); // <h2> inside modal
+        const messageElement = document.getElementById('nameEntryMessage');
+
+        // ✅ Set dynamic title and message
+        if (titleElement) titleElement.textContent = contextLabel;
+        if (messageElement) {
+            if (contextLabel.toLowerCase().includes("level")) {
+                messageElement.textContent = "Great job! Enter your name to record your level score:";
+            } else {
+                messageElement.textContent = "Enter your name for the Global Scoreboard:";
+            }
+        }
 
         // Clear input field and show modal
         input.value = '';
-        modal.classList.add('visible'); // ✅ show modal
+        modal.classList.add('visible');
         modal.style.opacity = 1;
         modal.style.visibility = 'visible';
         input.focus();
@@ -185,18 +199,18 @@ function requestPlayerName() {
             cleanup();
             resolve("Anonymous");
         };
-        
+
         const cleanup = () => {
             modal.style.opacity = 0;
             modal.style.visibility = 'hidden';
-            modal.classList.remove('visible'); // ✅ hide modal on cleanup
+            modal.classList.remove('visible');
 
             submitBtn.removeEventListener('click', handleSubmit);
             cancelBtn.removeEventListener('click', handleCancel);
             closeBtn.removeEventListener('click', handleCancel);
             input.removeEventListener('keyup', handleKeyup);
         };
-        
+
         const handleKeyup = (event) => {
             if (event.key === 'Enter') handleSubmit();
             if (event.key === 'Escape') handleCancel();
@@ -208,6 +222,7 @@ function requestPlayerName() {
         input.addEventListener('keyup', handleKeyup);
     });
 }
+
 
 /**
  * Converts time in milliseconds to the MM:SS string format.
@@ -257,7 +272,7 @@ async function endGameLogic(didWin, scoreManager, gameState, returnToHomeCallbac
     gameState.setState("postGame"); 
     _lastGameDidWin = didWin; 
     // 3. Request player's name using the new modal
-    let name = await requestPlayerName();
+    let name = await requestPlayerName(didWin ? "Congratulations!" : "Game Over");
     playerName = name;
 
     // 4. Submit score and then show scoreboard
@@ -278,5 +293,7 @@ async function endGameLogic(didWin, scoreManager, gameState, returnToHomeCallbac
 window.ScoreboardUI = {
     init: initScoreboardUI,
     endGameLogic: endGameLogic,
-    showScoreboard: showScoreboard // Expose for initial load if needed
+    showScoreboard: showScoreboard, // Expose for initial load if needed
+    requestPlayerName: requestPlayerName, // 👈 Add this line
+    formatTimeForSubmission: formatTimeForSubmission // 👈 And this one, for convenience
 };

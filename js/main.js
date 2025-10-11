@@ -234,19 +234,28 @@ function levelComplete() {
     if (levelManager.isLastLevel()) {
         endGame(true);
     } else {
-        // Pause the game
         gameState.setState("levelComplete");
-        
-        // 1. Get level completion data *BEFORE* stopping the timer
+
         const completionData = levelManager.getLevelCompletionData(scoreManager); 
-        
-        // 2. STOP the timer only after reading the final time
         scoreManager.stopTimeUpdate();
-        
-        // 3. Delegate UI update and 'Next Level' button setup to UIManager
+
+        // 🧠 NEW: Ask for name and submit to scoreboard after each level
+       ScoreboardUI.requestPlayerName("Level Completed! 🎉").then(name => {
+            window.playerName = name;
+            const totalGameTimeMs = scoreManager.getTimeForSubmission();
+            const formattedTime = ScoreboardUI.formatTimeForSubmission(totalGameTimeMs);
+
+            apiService.submitScore(name, scoreManager.getFinalScore(), formattedTime)
+                .then(() => console.log(`✅ Level score saved for ${name}`))
+                .catch(err => console.error("❌ Failed to save level score:", err));
+        });
+
+
+        // Continue showing the level complete summary
         UIManager.updateLevelComplete(completionData, nextLevelClicked);
     }
 }
+
 
 /**
  * Handles the logic when the 'Next Level' button is clicked.
